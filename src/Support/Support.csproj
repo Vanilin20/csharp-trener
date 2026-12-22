@@ -7,6 +7,5 @@
     <Nullable>disable</Nullable>
     <NoWarn>CS0436;CS0067;CS0649;CS0660;CS0661</NoWarn>
     <DebugType>none</DebugType>
-    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 </Project>

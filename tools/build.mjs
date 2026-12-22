@@ -3,7 +3,7 @@ import * as esbuild from 'esbuild'; import fs from 'node:fs'; import path from '
 const art = process.env.ArtifactsPath || 'artifacts', fw = path.join(art, 'publish/Runner/release/wwwroot/_framework'), out = 'dist';
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out);
 await esbuild.build({ entryPoints: ['web/app.js'], bundle: true, format: 'esm', minify: true, target: 'es2022', outfile: out + '/app.js', logLevel: 'warning' });
-for (const f of ['index.html', 'style.css', 'manifest.webmanifest', 'runner-worker.js', 'tasks.json', 'icon-192.png', 'icon-512.png', 'badge.png']) fs.copyFileSync('web/' + f, `${out}/${f}`);
+for (const f of ['index.html', 'style.css', 'manifest.webmanifest', 'runner-worker.js', 'tasks.json', 'docs.json', 'icon-192.png', 'icon-512.png', 'badge.png']) fs.copyFileSync('web/' + f, `${out}/${f}`);
 for (const d of ['fonts', 'im']) fs.cpSync('web/' + d, `${out}/${d}`, { recursive: true });
 fs.cpSync(fw, out + '/_framework', { recursive: true }); fs.writeFileSync(out + '/.nojekyll', '');
 const files = {}; const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (f.name[0] !== '.') files[path.relative(out, p).replaceAll('\\', '/')] = crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex').slice(0, 16); } };

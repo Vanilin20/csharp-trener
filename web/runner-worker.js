@@ -7,8 +7,11 @@ function get(id) {
   const x = new XMLHttpRequest(); x.open('GET', './__read?id=' + id, false); try { x.send(); } catch { return; }
   return x.status === 200 && x.getResponseHeader('x-line') ? JSON.parse(x.responseText) : x.status === 204 ? '\0wait' : undefined;
 }
-function read(key) {
-  const id = me + '-' + ++n; postMessage({ type: 'ask', id, key });
+/** what: 0 рядок, 1 клавіша, 2 що вже натиснули (відповідь одразу), 3 чи екран устиг. */
+let heard = false;
+function read(what) {
+  if (what === 3 && !heard) return null;
+  const id = me + '-' + ++n; postMessage({ type: 'ask', id, key: what === 1, poll: what === 2, sync: what === 3 });
   for (let miss = 0; miss < 5;) { const s = get(id); if (s === undefined) miss++; else if (s !== '\0wait') return s; }
   return null;
 }
@@ -21,7 +24,7 @@ const ready = (async () => {
   // Перша компіляція найповільніша, тому робимо її заздалегідь.
   await api.Run(JSON.stringify({ code: 'Console.WriteLine(1);', tests: [{ in: '' }] }));
   api.Complete(JSON.stringify({ code: 'Console.', pos: 8 }));
-  postMessage({ type: 'ready', reader: get('ping') === 'pong' });
+  heard = get('ping') === 'pong'; postMessage({ type: 'ready', reader: heard });
   return api;
 })().catch(e => { postMessage({ type: 'broken', error: String(e && e.message || e) }); throw e; });
 
@@ -30,6 +33,7 @@ onmessage = async ({ data }) => {
     const api = await ready;
     postMessage({ type: 'result', id: data.id, result: JSON.parse(await api[data.kind](JSON.stringify(data.request))) });
   } catch (e) {
+    if (!/^(Run|Live)$/.test(data.kind)) return postMessage({ type: 'result', id: data.id, result: null }); // підказка не вдалася, програмі це не заважає
     postMessage({ type: 'crash', id: data.id, error: String(e && e.message || e) });
   }
 };

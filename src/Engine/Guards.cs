@@ -13,6 +13,13 @@ class Guards : CSharpSyntaxRewriter
         : SyntaxFactory.Block(Tick, body);
     static BlockSyntax Head(BlockSyntax b) => b?.WithStatements(b.Statements.Insert(0, Enter));
 
+    // Environment.Exit закрив би саму апку, тому програма виходить через Guard.
+    public override SyntaxNode VisitInvocationExpression(InvocationExpressionSyntax n)
+    {
+        n = (InvocationExpressionSyntax)base.VisitInvocationExpression(n);
+        return n.Expression.ToString() is "Environment.Exit" or "System.Environment.Exit" ? n.WithExpression(SyntaxFactory.ParseExpression("global::Support.Guard.Exit").WithTriviaFrom(n.Expression)) : n;
+    }
+
     public override SyntaxNode VisitWhileStatement(WhileStatementSyntax n) { n = (WhileStatementSyntax)base.VisitWhileStatement(n); return n.WithStatement(Wrap(n.Statement)); }
     public override SyntaxNode VisitDoStatement(DoStatementSyntax n) { n = (DoStatementSyntax)base.VisitDoStatement(n); return n.WithStatement(Wrap(n.Statement)); }
     public override SyntaxNode VisitForStatement(ForStatementSyntax n) { n = (ForStatementSyntax)base.VisitForStatement(n); return n.WithStatement(Wrap(n.Statement)); }

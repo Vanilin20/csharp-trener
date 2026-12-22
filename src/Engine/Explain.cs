@@ -37,16 +37,20 @@ static class Explain
                 if (line == 0) continue;
                 string Clean(string s) => System.Text.RegularExpressions.Regex.Match(s ?? "", @"^<(\w+)>\$?(?:g__(\w+))?") is { Success: true } x ? x.Groups[x.Groups[2].Success ? 2 : 1].Value : s;
                 bool move = m.Name == "MoveNext"; string name = Clean(move ? m.DeclaringType.Name : m.Name), type = Clean((move ? m.DeclaringType.DeclaringType : m.DeclaringType)?.Name);
-                sb.Append("\n   at ").Append(type == null || type.Contains('<') ? "" : type + ".").Append(name).Append("() in ").Append(File).Append(":line ").Append(line); n++;
+                sb.Append("\n   at ").Append(type == null || type.Contains('<') ? "" : type + ".").Append(name).Append('(').Append(move ? "" : string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name + " " + p.Name))).Append(") in ").Append(File).Append(":line ").Append(line); n++;
             }
         }
         catch { }
         return sb.ToString();
     }
 
+    public static Exception Inner(Exception e)
+    {
+        while (e is System.Reflection.TargetInvocationException or AggregateException or TypeInitializationException && e.InnerException != null) e = e.InnerException; return e;
+    }
+
     public static string Runtime(Exception e)
     {
-        while (e is System.Reflection.TargetInvocationException or AggregateException or TypeInitializationException && e.InnerException != null) e = e.InnerException;
         return e switch
         {
             Support.LimitException { Message: "рекурсія" } => "Stack overflow. The method keeps calling itself and never stops.",

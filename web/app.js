@@ -96,6 +96,10 @@ function paintNote(i) {
   const l = [[at(12), ago(1), 12], [at(17), ago(1), 12], [at(21), ago(1), 12], [at(17), ago(3), 4], [at(12), ago(9), 4], [at(12), ago(1), 29]], [h, last, n] = l[i % l.length], x = remind(h, last, n), e = $('#note'); if (!e) return;
   e.innerHTML = `<span class="nt"><small>Тренажер C#, ${h.getHours()}:00</small><b>${esc(x.title)}</b><span>${esc(x.body)}</span></span><img class="ni" alt="" src="im/n-${x.mood}-i.webp"><img class="nb" alt="" src="im/n-${x.mood}.webp"><span class="na">Виконати задачу</span>`; e.onclick = () => paintNote(i + 1);
 }
+const HOT = Object.entries({
+  'F5': 'запустити програму', 'Shift+F5': 'зупинити', 'Tab': 'взяти підказку; cw, for, foreach, if, while, prop, ctor, try і switch розгортаються', 'Ctrl+K Ctrl+D': 'вирівняти код', 'Ctrl+.': 'дописати using, якого бракує',
+  'F2': 'перейменувати всюди', 'F12': 'перейти туди, де це створено', 'Ctrl+Shift+Space': 'параметри методу', 'Ctrl+K Ctrl+C': 'закоментувати', 'Ctrl+K Ctrl+U': 'розкоментувати', 'Ctrl+D': 'подвоїти рядок', 'Alt+↑ Alt+↓': 'посунути рядок', 'Ctrl+F': 'знайти й замінити',
+});
 function showSettings() {
   const s = settings(), slots = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
   const qr = () => { const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '#/link/' + store.code); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
@@ -108,6 +112,7 @@ function showSettings() {
   <section><h2>Телефон і ноутбук разом</h2><p>Відкрий камерою цей QR на іншому пристрої або введи там код. Усі коди стануть спільними.</p>
     <div class="pair"><div class="qr">${store.code ? qr() : ''}</div><div><p class="sync">${esc(store.code)}</p><button class="btn alt" id="copy">Скопіювати код</button><p>Не показуй код іншим: з ним видно всі твої коди.</p></div></div>
     <form id="link"><label for="other">Код з іншого пристрою</label><input id="other" type="text" name="c" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"><button class="btn alt">Приєднати</button></form><p id="sync" role="status"></p></section>` : ''}
+  <section class="wide"><details class="hot"><summary><h2>Клавіші редактора</h2></summary><p>Такі самі, як у Visual Studio. На телефоні код вирівнює кнопка Format над клавіатурою.</p><dl>${HOT.map(([k, t]) => `<div><dt>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join(' ')}</dt><dd>${t}</dd></div>`).join('')}</dl></details></section>
   <section><h2>Копія у файл</h2><p>У файлі всі твої коди й дні.</p><div class="row2"><button class="btn alt" id="exp">Зберегти копію</button><label class="btn alt" tabindex="0">Відновити з файлу<input type="file" id="imp" accept=".json,application/json" hidden></label></div></section></div>`;
   for (const b of $$('.themes button')) b.onclick = () => { store.set('settings', { ...settings(), theme: b.dataset.theme }); applyTheme(b.dataset.theme); for (const x of $$('.themes button')) x.setAttribute('aria-pressed', x === b); };
   $$('[data-t]').forEach(e => e.onchange = () => { const v = settings(); v.times = v.times.map((t, i) => i === +e.dataset.t ? e.value : t); store.set('settings', v); toast('Час збережено.'); });

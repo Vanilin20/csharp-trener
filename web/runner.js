@@ -39,17 +39,18 @@ export async function live(request, screen) {
   try { await boot(); } catch { return { status: 'fail', problems: [], tests: [{ ok: false, got: '', error: NOT }] }; }
   if (!reader && /\.\s*Read|\bRead(Line|Key)\b|Console\s*\.\s*In\b/.test(request.code) && navigator.serviceWorker) { // найперший запуск: апка ще не встигла стати на пристрій
     screen.hold('Preparing the console…'); await Promise.race([navigator.serviceWorker.ready.then(async () => { while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 100)); }), new Promise(r => setTimeout(r, 90000))]);
-    if (navigator.serviceWorker.controller) { kill(''); try { await boot(); } catch { } } screen.hold('Running…');
+    if (navigator.serviceWorker.controller) { kill(''); try { await boot(); } catch { } }
   }
-  ui = screen; return send('Live', request).finally(() => { if (ui === screen) ui = null; });
+  screen.hold('Building…'); ui = screen; return send('Live', request).finally(() => { if (ui === screen) ui = null; });
 }
 export const answer = (id, line) => navigator.serviceWorker?.controller?.postMessage({ read: id, line });
 /** Зупинити програму може лише новий компілятор: старий зайнятий нею. */
 export const stop = () => { ui = null; kill('stopped'); };
+const KIND = { check: 'Check', complete: 'Complete', info: 'Info', sign: 'Sign', find: 'Find', format: 'Format' };
 /** Підкреслення й підказки під час набору. Старі запити, яких компілятор ще не почав, відкидаються: потрібен лише останній. */
 export async function ask(kind, request) {
-  if (status.state !== 'ready') { if (kind === 'complete') return null; try { await boot(); } catch { return null; } }
+  if (status.state !== 'ready') { if (kind !== 'check') return null; try { await boot(); } catch { return null; } }
   if (ui) return null; // компілятор зайнятий програмою, що працює
-  const mine = last[kind] = { before: last[kind]?.busy }; mine.busy = (async () => { await mine.before; if (last[kind] !== mine || !worker) return null; return send(kind === 'check' ? 'Check' : 'Complete', request, true); })();
+  const mine = last[kind] = { before: last[kind]?.busy }; mine.busy = (async () => { await mine.before; if (last[kind] !== mine || !worker) return null; return send(KIND[kind], request, true); })();
   return mine.busy;
 }

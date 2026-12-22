@@ -69,6 +69,7 @@ foreach (var file in Directory.GetFiles(dir, "*.txt").OrderBy(f => f, StringComp
 }
 say.WriteLine($"Задач: {total}, блоків: {blocks.Count}, проблем: {bad}");
 foreach (var b in blocks) say.WriteLine($"  {b.Id,-14} {b.Topics.Sum(t => t.Tasks.Count),3}  {b.Title}");
+if (output != null && bad == 0) Docs.Write(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(output)), "docs.json"));
 if (output != null && bad == 0)
     File.WriteAllText(output, JsonSerializer.Serialize(new { blocks }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull }));
 return bad == 0 ? 0 : 1;
@@ -203,6 +204,45 @@ static class SelfTest
         Is("у тексті, коментарі й новій назві підказок немає", H("Console.WriteLine(\"wh|\");").List.Count == 0 && H("// wh|").List.Count == 0 && H("int whi| = 1;").List.Count == 0 && H("Console.WriteLine(\"wh|").List.Count == 0 && H("var s = $\"wh|\";").List.Count == 0, H("int whi| = 1;"));
         h = H("int hp = 1; var s = $\"{h|}\";"); Is("підказка в дужках рядка", Has(h, "hp"), h);
         h = H("using UnityEngine;\npublic class A : MonoBehaviour { void Update() { transform.po| } }", true); Is("підказка для Unity", Has(h, "position"), h);
+
+        // Консоль
+        async Task Out(string name, string code, string expect, string stdin = "") => await Check(name, "using System.Text; using System.Globalization;\n" + code, r => r.Status == "ok", stdin, expect: expect);
+        await Out("UTF-8 і Unicode", "Console.OutputEncoding = Encoding.UTF8; Console.InputEncoding = Encoding.Unicode; Console.WriteLine(\"Їжак ґ €\");", "Їжак ґ €");
+        await Out("кодування без української дає знаки питання", "Console.OutputEncoding = Encoding.ASCII; Console.WriteLine(\"Їжак!\");", "????!");
+        await Out("Windows-1251", "Encoding.RegisterProvider(CodePagesEncodingProvider.Instance); Console.WriteLine(string.Join(' ', Encoding.GetEncoding(1251).GetBytes(\"Її\")));", "175 191");
+        await Out("українська абетка", "var a = new[] { \"яблуко\", \"Єнот\", \"ґава\", \"абрикос\", \"Їжак\" }; Array.Sort(a); Console.WriteLine(string.Join(' ', a));", "абрикос ґава Єнот Їжак яблуко");
+        await Out("українська культура", "CultureInfo.CurrentCulture = new CultureInfo(\"uk-UA\"); Console.WriteLine(3.5); Console.WriteLine($\"{new DateTime(2026, 12, 22):MMMM}\");", "3,5\nгрудень");
+        await Out("культура не лишається на наступний запуск", "Console.WriteLine(3.5);", "3.5");
+        await Out("курсор", "Console.Write(\"abc\"); int x = Console.CursorLeft; Console.WriteLine(); Console.WriteLine(x + \" \" + Console.CursorTop); Console.SetCursorPosition(5, 3); Console.WriteLine(Console.GetCursorPosition());", "abc\n3 1\n(5, 3)");
+        await Check("курсор за межами вікна", "Console.SetCursorPosition(-1, 0);", r => Err(r, "ArgumentOutOfRangeException"));
+        await Check("Environment.Exit", "Console.WriteLine(1); try { Environment.Exit(3); } catch (Exception) { } while (true) { }", r => r.Status == "ok" && r.Tests[0].Code == 3, expect: "1");
+        await Check("код виходу з Main", "class P { static int Main() { Console.WriteLine(1); return 7; } }", r => r.Tests[0] is { Ok: true, Code: 7 }, expect: "1");
+        await Out("потік", "var t = new Thread(() => Console.WriteLine(\"in\")); t.Start(); t.Join(); Console.WriteLine(t.IsAlive);", "in\nFalse");
+        await Out("dynamic, Parallel, XML", "dynamic d = 5; Console.WriteLine(d + 1); int n = 0; Parallel.For(0, 4, i => Interlocked.Add(ref n, i)); Console.WriteLine(n); Console.WriteLine(System.Xml.Linq.XElement.Parse(\"<a>1</a>\").Value);", "6\n6\n1");
+        await Out("читання через потоки", "using var i = new StreamReader(Console.OpenStandardInput()); using var o = new StreamWriter(Console.OpenStandardOutput()); o.WriteLine(i.ReadLine() + i.ReadLine());", "Їжак7", "Їжак\n7");
+
+        // Розумний редактор
+        Ask At(string code, bool unity = false) => new() { Code = code.Replace("|", ""), Pos = code.IndexOf('|'), Unity = unity };
+        e = C("class A { static void Main() { Console.OutputEncoding = Encoding.UTF8; } }"); Is("пропонує using System.Text", e.Problems[0].Using?.Contains("System.Text") == true, e);
+        e = C("class A { static void Main() { var s = new StringBuilder(); Regex.IsMatch(\"\", \"\"); } }"); Is("пропонує using для кожного типу", e.Problems.Count == 2 && e.Problems.All(p => p.Using?.Count > 0), e);
+        h = H("StringB|"); Is("підказує тип без using", h.List.Any(x => x is { Label: "StringBuilder", Using: "System.Text" }), h);
+        e = C("using System;\nint hp = 5;\nif (hp > 1) Console.WriteLine(hp);\nenum E { A }"); string code0 = "using System;\nint hp = 5;\nif (hp > 1) Console.WriteLine(hp);\nenum E { A }"; string Kinds(Response r, string src) => string.Join(" ", r.Paint.Chunk(3).Select(x => src.Substring(x[0], x[1]) + ":" + x[2]));
+        Is("кольори за змістом", Kinds(e, code0) == "using:0 System:8 int:0 hp:6 if:7 hp:6 Console:1 WriteLine:5 hp:6 enum:0 E:4 A:9", Kinds(e, code0));
+        var tip = Engine.Info(At("string s = \"\"; Console.Write|Line(s);")); Is("опис методу", tip?.Text.StartsWith("void Console.WriteLine(string value) (+ 1") == true && tip is { Doc: "M:System.Console.WriteLine(System.String)" }, tip);
+        tip = Engine.Info(At("int hea|lth = 5;")); Is("опис змінної", tip?.Text == "(local variable) int health", tip);
+        var sig = Engine.Sign(At("Math.Max(5, |)")); Is("параметри методу", sig is { Arg: 1 } && sig.List[sig.Best] is { Name: "int Math.Max" } b0 && b0.Args[1] == "int val2", sig);
+        sig = Engine.Sign(At("int Sum(int a, int b) => a + b;\nSum(|")); Is("параметри свого методу", sig is { Arg: 0 } && sig.List[0] is { Name: "int Sum" } b1 && b1.Args.Count == 2, sig);
+        sig = Engine.Sign(At("var l = new List<int>(|);")); Is("параметри конструктора", sig?.List.Count == 3, sig);
+        Is("поза дужками параметрів немає", Engine.Sign(At("Math.Max(5, 6)|;")) == null && Engine.Sign(At("int a = 1;|")) == null, null);
+        var all = Engine.Find(At("int hp = 1; h|p++; Console.WriteLine($\"{hp}\"); class A { int hp; }")); Is("усі згадки змінної", all.At.Count == 6 && all.Home == 4, all);
+        all = Engine.Find(At("class Do|g { public Dog() { } }\nclass P { static void Main() { Dog d = new Dog(); } }")); Is("усі згадки класу разом із конструктором", all.At.Count == 8, all);
+        void F(string name, string from, string to) { var got = Engine.Format(from); Is("форматування: " + name, got == to && Engine.Format(to) == to, got); }
+        F("дужки й пробіли", "using System;\n\n\n\nclass P{\nstatic void Main( ){\nint a=1;// раз\n  for(int i=0;i<3;i++){\nif(a>0)\nConsole.WriteLine( a );\nelse{ a--; }\n}\n}\n}", "using System;\n\nclass P {\n    static void Main() {\n        int a = 1; // раз\n        for (int i = 0; i < 3; i++) {\n            if (a > 0)\n                Console.WriteLine(a);\n            else { a--; }\n        }\n    }\n}\n");
+        F("switch, ініціалізатор, коментарі", "class P\n{\nint[] a={1,2};\n// поле\npublic int X{get;set;}=5;\nvoid M(int k)\n{\nswitch(k)\n{\ncase 1:\nbreak;\ndefault:\nreturn;\n}\nvar l=new List<int>\n{\n1,\n2\n};\nvar q=l.Where(x=>x>1)\n.Select(x=>x*2);\n/* а\n   б */\n}\n}", "class P\n{\n    int[] a = { 1, 2 };\n    // поле\n    public int X { get; set; } = 5;\n    void M(int k)\n    {\n        switch (k)\n        {\n            case 1:\n                break;\n            default:\n                return;\n        }\n        var l = new List<int>\n        {\n            1,\n            2\n        };\n        var q = l.Where(x => x > 1)\n            .Select(x => x * 2);\n        /* а\n   б */\n    }\n}\n");
+        F("рядки не чіпає", "var s=$\"{1+2,5:F1} a  b\"; var t=@\"x\n  y\";\n", "var s = $\"{1 + 2,5:F1} a  b\"; var t = @\"x\n  y\";\n");
+        Is("форматування: зламаний код лишається як є", Engine.Format("class A {") == null, null);
+        int broken = 0; foreach (var f in Directory.Exists("tasks") ? Directory.GetFiles("tasks", "*.txt") : []) foreach (var t in Parser.Read(f).Topics.SelectMany(x => x.Tasks)) { var one = Engine.Format(t.Sol); if (one == null || Engine.Format(one) != one) { broken++; if (broken < 6) say.WriteLine(t.Id + "\n" + one + "\n---\n" + (one == null ? t.Sol : Engine.Format(one))); } }
+        Is("форматування всіх розв'язків стале", broken == 0, broken);
         say.WriteLine(bad == 0 ? "Рушій у порядку" : "Проблем: " + bad);
         return bad == 0 ? 0 : 1;
     }

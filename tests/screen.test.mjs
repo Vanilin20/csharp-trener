@@ -1,0 +1,13 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { Screen } from '../web/screen.js';
+globalThis.document ??= { querySelector: () => null, documentElement: { style: {} } }; globalThis.matchMedia ??= () => ({ matches: false, addEventListener() { } });
+const { keyOf } = await import('../web/term.js');
+const w = (...t) => { const s = new Screen(); for (const x of t) s.write(x); return s; };
+test('звичайний вивід', () => assert.equal(w('Привіт\nяк ', 'справи').text(), 'Привіт\nяк справи'));
+test('\\r, \\b і табуляція', () => { assert.equal(w('abc\rX').text(), 'Xbc'); assert.equal(w('12\b3').text(), '13'); assert.equal(w('a\tb').text(), 'a       b'); });
+test('курсор пише поверх старого', () => { const s = w('aaaa\nbbbb\n\x1b[1;3HX\x1b[4;1Hk'); assert.equal(s.text(), 'aaXa\nbbbb\n\nk'); assert.ok(s.grid); });
+test('кольори, зокрема розрізана навпіл команда', () => { const s = w('\x1b[9', '1mred\x1b[39;49m ok'); assert.deepEqual(s.runs(0).map(r => r[0]), ['red', ' ok']); assert.match(s.runs(0)[0][1], /color:#ff9a8d/); assert.equal(s.runs(0)[1][1], ''); });
+test('очищення починає з початку', () => { const s = w('a\nb\nc\x1b[2J\x1b[Hz'); assert.equal(s.text(), 'z'); assert.equal(s.y, 0); });
+test('перенос на ширині вікна й назва', () => { const s = w('\x1b[8;25;40t\x1b]0;Гра\x07', 'x'.repeat(41)); assert.equal(s.rows.length, 2); assert.equal(s.title, 'Гра'); });
+test('емодзі займає дві клітинки', () => { const s = w('🙂a'); assert.equal(s.x, 3); assert.equal(s.text(), '🙂a'); });
+test('нескінченний вивід не росте без меж', () => { const s = new Screen(); for (let i = 0; i < 9000; i++) s.write(i + '\n'); assert.ok(s.rows.length <= 2200); assert.ok(s.text().endsWith('8999\n')); });
+test('клавіша не залежить від розкладки', () => { assert.equal(keyOf({ key: 'ц', code: 'KeyW' }), 'ц\tW\t'); assert.equal(keyOf({ key: 'ArrowLeft', code: 'ArrowLeft' }), '\tLeftArrow\t'); assert.equal(keyOf({ key: 'ф', code: '' }), 'ф\tA\t'); assert.equal(keyOf({ key: 'Shift', code: 'ShiftLeft' }), null); });

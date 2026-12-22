@@ -85,8 +85,8 @@ public static partial class Engine
         return r;
     }
 
-    /// Куди живий запуск пише і звідки читає (true: одна клавіша). Задає той, хто запускає.
-    public static Action<string> Write; public static Func<bool, string> Read;
+    /// Куди живий запуск пише і звідки читає (0 рядок, 1 клавіша, 2 що вже натиснули, 3 чи екран устиг). Задає той, хто запускає.
+    public static Action<string> Write; public static Func<int, string> Read;
 
     static async Task<TestResult> RunOne(byte[] bytes, byte[] marks, Test t, int i, Request q)
     {
@@ -95,16 +95,19 @@ public static partial class Engine
         try
         {
             var asm = ctx.LoadFromStream(new MemoryStream(bytes)); Explain.Marks = marks;
-            UnityEngine.Sim.Reset(); Support.Guard.ResetConsole(t.In); if (q.Live) Support.Guard.Live(Write, Read); Support.Guard.Start(ms);
+            UnityEngine.Sim.Reset(); Support.Guard.ResetConsole(t.In); if (q.Live) Support.Guard.Live(Write, Read); Support.Guard.Start(q.Live ? long.MaxValue : ms); // наживо зупиняє людина
             MethodInfo m = t.Main != null ? asm.GetType("__T").GetMethod("R" + i) : Entry(asm);
             var args = m.GetParameters().Length == 1 ? new object[] { Array.Empty<string>() } : null;
-            if (m.Invoke(null, args) is Task task)
+            var back = m.Invoke(null, args);
+            if (back is Task task)
             {
-                if (await Task.WhenAny(task, Task.Delay(q.Live ? 3_600_000 : (int)ms)) != task) throw new Support.LimitException("час вийшов");
-                await task;
+                if (q.Live) while (await Task.WhenAny(task, Task.Delay(60)) != task) Support.Guard.Flush();
+                else if (await Task.WhenAny(task, Task.Delay((int)ms)) != task) throw new Support.LimitException("час вийшов");
+                await task; back = task is Task<int> n ? n.Result : null;
             }
+            res.Code = back is int code ? code : Environment.ExitCode;
         }
-        catch (Exception e) { res.Error = Explain.Runtime(e); }
+        catch (Exception e) { var x = Explain.Inner(e); if (x is Support.ExitException) res.Code = Environment.ExitCode; else { res.Error = Explain.Runtime(x); res.Code = -532462766; } }
         res.Got = Support.Guard.Output; if (q.Live) { Support.Guard.Flush(); Support.Guard.Live(null, null); }
         return res;
     }

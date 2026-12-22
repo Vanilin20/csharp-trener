@@ -4,7 +4,6 @@
     <AssemblyName>Engine</AssemblyName>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>none</DebugType>
     <NoWarn>CS0436</NoWarn>
@@ -14,11 +13,13 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <ProjectReference Include="..\Support\Support.csproj" />
   </ItemGroup>
-  <!-- Що бачить код учня. System.Console навмисно немає: його замінює Support. -->
+  <!-- Що бачить код учня. System.Console і System.Threading.Thread навмисно немає: їх замінює Support. -->
   <ItemGroup>
-    <RefName Include="System.Runtime;System.Collections;System.Collections.Concurrent;System.Linq;System.Text.Json;System.Text.RegularExpressions;System.Threading;System.Threading.Thread;System.Runtime.Numerics;System.Text.Encoding.Extensions;System.Memory;System.ObjectModel;System.ComponentModel;System.Runtime.InteropServices" />
+    <RefName Include="System.Runtime;System.Collections;System.Collections.Concurrent;System.Linq;System.Text.Json;System.Text.RegularExpressions;System.Threading;System.Runtime.Numerics;System.Text.Encoding.Extensions;System.Memory;System.ObjectModel;System.ComponentModel;System.Runtime.InteropServices;System.Text.Encoding.CodePages;System.Collections.NonGeneric;System.Collections.Specialized;System.Collections.Immutable;System.ComponentModel.Primitives;System.Linq.Expressions;System.Linq.Queryable;System.Linq.Parallel;System.Threading.Tasks.Parallel;System.Threading.Channels;Microsoft.CSharp;System.Security.Cryptography;System.Drawing.Primitives;System.Xml.ReaderWriter;System.Xml.XDocument;System.Diagnostics.TraceSource" />
     <EmbeddedResource Include="@(RefName->'$(RefDir)%(Identity).dll')" LogicalName="ref.%(Filename).dll" />
   </ItemGroup>
+  <!-- Описи методів лежать там само: src/Verify/Docs.cs -->
+  <ItemGroup><AssemblyMetadata Include="RefDir" Value="$(RefDir)" /></ItemGroup>
   <Target Name="EmbedSupport" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveProjectReferences">
     <ItemGroup>
       <EmbeddedResource Include="@(_ResolvedProjectReferencePaths)" LogicalName="ref.Support.dll" />

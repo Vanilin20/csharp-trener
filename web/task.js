@@ -5,7 +5,7 @@ import { createTerm } from './term.js';
 import * as runner from './runner.js';
 import { wrap } from './wrap.js';
 
-const KEYS = ['Tab', ';', '{', '}', '(', ')', '"', '=', '<', '>', '+', '-', '.', ',', '[', ']', '!', '&', '|', '$', "'"];
+const KEYS = ['Tab', 'Format', ';', '{', '}', '(', ')', '"', '=', '<', '>', '+', '-', '.', ',', '[', ']', '!', '&', '|', '$', "'"];
 const FRIENDS = [['black', 'Чорний кіт'], ['calico', 'Триколірна кішка'], ['siam', 'Сіамський кіт'], ['grey', 'Смугастий кіт']];
 const SAND = `using System;
 
@@ -30,21 +30,21 @@ export function createTask(app) {
     <div id="stat"><div role="status"></div><canvas id="pet"></canvas><div class="crew">${FRIENDS.map(() => '<canvas></canvas>').join('')}</div></div><div id="keys" aria-label="Символи">${KEYS.map(k => `<button type="button" tabindex="-1">${esc(k)}</button>`).join('')}</div>`;
   const crew = [cat($('#pet'), 'face', { pad: 0 }), ...[...box.querySelectorAll('.crew canvas')].map((c, i) => cat(c, 'crew-' + FRIENDS[i][0], { pad: 0, who: FRIENDS[i][1] }))], out = $('#out'), cond = $('#cond'), text = $('#t-text');
   $('#keys').addEventListener('pointerdown', e => e.target.closest('button') && e.preventDefault()); $('#keys').addEventListener('mousedown', e => e.preventDefault());
-  $('#keys').onclick = e => { const b = e.target.closest('button'); if (b) ed?.type(b.textContent); };
+  $('#keys').onclick = e => { const b = e.target.closest('button'); if (b) b.textContent === 'Format' ? ed?.format() : ed?.type(b.textContent); };
   $('#run').onclick = () => go(false); $('#check').onclick = () => go(true);
   $('#anew').onclick = () => { const me = ed, old = me.text; if (term.live) runner.stop(); term.close(); if (old === SAND) return; me.text = SAND; app.toast('Код очищено.', 'Повернути', () => { me.text = old; }); };
-  document.addEventListener('keydown', e => { if (e.key === 'F5' && !box.hidden && !e.defaultPrevented) { e.preventDefault(); go(false); } });
+  document.addEventListener('keydown', e => { if (e.key === 'F5' && !box.hidden && !e.defaultPrevented) { e.preventDefault(); if (!e.shiftKey) go(false); else if (term.live) runner.stop(); } });
   for (const b of box.querySelectorAll('.syn')) b.onclick = () => { const p = now.block.syntax, one = p.filter(x => x.title === now.topic); app.sheet(one.length ? now.topic : now.block.title, `<div class="syntax${one.length ? ' one' : ''}">${syntaxHtml(one.length ? one : p)}</div>`); };
 
   const say = (html, cls = '') => { $('#stat').className = cls; $('#stat [role=status]').innerHTML = html; };
   const term = createTerm(out, {
     answer: runner.answer, stop: runner.stop, goto: line => { if (!wide.matches) term.close(); ed?.goto({ line, col: 1, endLine: line, endCol: 1 }); },
-    change() { box.classList.toggle('con', term.open); if (term.live) say(term.waiting ? 'Waiting for input' : 'Running…', 'dim'); }, close: () => idle(),
+    change() { box.classList.toggle('con', term.open); if (term.live) say(term.waiting ? 'Waiting for input' : 'Running…', 'dim'); }, close: () => { idle(); if (wide.matches) ed?.focus(); },
   });
   function idle() {
     if (busy) return; if (runner.status.state === 'broken') return say('Компілятор не завантажився. Перевір інтернет і онови сторінку.', 'bad'); if (runner.status.state !== 'ready') return say('Loading compiler…', 'dim');
     if (!errs.length) return say(warns ? `0 errors, ${warns} ${warns > 1 ? 'warnings' : 'warning'}` : ed?.text.trim() ? 'No issues found' : 'Ready'); const e = errs[0];
-    say(`<button>${esc(e.text)}</button><span>${errs.length > 1 ? `<em>${errs.length} errors, </em>` : ''}${e.line ? `Ln ${e.line}, Col ${e.col}` : ''}</span>`, 'bad'); $('#stat button').onclick = () => e.line && ed.goto(e);
+    say(`<button>${esc(e.text)}</button><span>${errs.length > 1 ? `<em>${errs.length} errors, </em>` : ''}${e.line ? `Ln ${e.line}, Col ${e.col}` : ''}</span>${e.using ? `<button class="fix">using ${esc(e.using[0])};</button>` : ''}`, 'bad'); $('#stat button').onclick = () => e.line && ed.goto(e); $('#stat .fix')?.addEventListener('click', () => ed.use(e.using[0]));
   }
   runner.onStatus(idle);
 
@@ -62,11 +62,12 @@ export function createTask(app) {
     if (busy || !ed) return; const t = now, me = ed, code = ed.text, ex = t?.tests[0], main = ex?.main != null && !/\bMain\s*\(/.test(code) ? ex.main : null, sample = ex?.in ? ex.in.split('\n') : [];
     busy = true; $('#run').disabled = $('#check').disabled = true; if (term.open) term.close(); say(runner.status.state !== 'ready' ? 'Loading compiler…' : 'Building…', 'dim');
     const open = () => { if (!term.open) { term.start(sample); cond.open = wide.matches; if (!wide.matches) me.view.contentDOM.blur(); } };
-    const r = await runner.live({ code, unity: !!t?.unity, tests: [main != null ? { main } : { in: '' }], limitMs: 10000 }, { hold: s => say(s, 'dim'), write: s => { open(); term.write(s); }, ask: a => { open(); term.ask(a); } });
-    busy = false; $('#run').disabled = $('#check').disabled = false; if (ed !== me) return idle();
+    let late; // програма мовчить: консоль усе одно відкривається, бо в ній «Зупинити»
+    const r = await runner.live({ code, unity: !!t?.unity, tests: [main != null ? { main } : { in: '' }], limitMs: 10000 }, { hold: s => { say(s, 'dim'); clearTimeout(late); if (/^Building/.test(s)) late = setTimeout(() => { if (busy && ed === me) { open(); say('Running…', 'dim'); } }, 1500); }, write: s => { open(); term.write(s); }, ask: a => { open(); term.ask(a); } });
+    clearTimeout(late); busy = false; $('#run').disabled = $('#check').disabled = false; if (ed !== me) return idle();
     me.marks(r.problems); const x = r.tests.at(-1); if (r.status === 'compile') return paint(r, false);
-    open(); if (x.error === 'stopped') { term.end('^C'); return say('Stopped', 'dim'); }
-    term.end(x.error ? 'Program exited with code -532462766.' : 'Program exited with code 0.', x.error); say(x.error ? 'Program crashed' : 'Program finished', x.error ? 'bad' : '');
+    open(); if (x.error === 'stopped') { term.end('^C\nProgram.exe exited with code -1073741510 (0xc000013a).'); return say('Stopped', 'dim'); }
+    const c = x.code || 0; term.end(`Program.exe exited with code ${c} (0x${(c >>> 0).toString(16)}).${wide.matches ? '\nPress any key to close this window . . .' : ''}`, x.error); say(x.error ? 'Program crashed' : 'Program finished', x.error ? 'bad' : '');
   }
   async function go(all) {
     if (!all || !now) return play(); if (busy || !ed) return; const t = now, me = ed, code = ed.text; busy = true; $('#run').disabled = $('#check').disabled = true; term.close(); say(runner.status.state !== 'ready' ? 'Loading compiler…' : 'Перевіряю…', 'dim');
@@ -92,7 +93,7 @@ export function createTask(app) {
         <details class="hint"><summary>Підказка ${icon('down')}</summary><pre>${skeleton(t.hint)}</pre></details>
         <div class="more">${mine.length ? `<button id="mine">Мої версії: ${mine.length}</button>` : ''}<button id="reset">Почати спочатку</button>${app.isToday(t) ? '<button id="skip">Відкласти на потім</button>' : ''}${app.isStart(t) ? '' : '<button id="from">Іти щодня з цієї задачі</button>'}</div>`;
       const old = t && store.get('draft:' + t.id); cond.open = !!t || wide.matches; text.scrollTop = cond.scrollTop = 0;
-      ed = createEditor($('#code'), { doc: t ? old == null ? blank : t.unity || ex.main != null ? old : wrap(old) : !sand?.code?.trim() || sand.code === 'Console.WriteLine("Привіт!");\n' ? SAND : wrap(sand.code), hint: mine.length ? 'Твій код збережено в «Мої версії». Тут можна написати інакше.' : '', ask: (k, d) => runner.ask(k, { ...d, unity: !!t?.unity }), onChange: later, onRun: () => go(false), onCheck: () => go(!!t), onProblems: p => { errs = p.filter(x => !x.warn); warns = p.length - errs.length; idle(); } });
+      ed = createEditor($('#code'), { doc: t ? old == null ? blank : t.unity || ex.main != null ? old : wrap(old) : !sand?.code?.trim() || sand.code === 'Console.WriteLine("Привіт!");\n' ? SAND : wrap(sand.code), hint: mine.length ? 'Твій код збережено в «Мої версії». Тут можна написати інакше.' : '', ask: (k, d) => runner.ask(k, { ...d, unity: !!t?.unity }), say: app.toast, onChange: later, onRun: () => go(false), onCheck: () => go(!!t), onProblems: p => { errs = p.filter(x => !x.warn); warns = p.length - errs.length; idle(); } });
       const me = ed; ed.view.contentDOM.addEventListener('focus', () => { if (!wide.matches) cond.open = false; });
       if (ed.text === blank) ed.home(); $('#mine')?.addEventListener('click', () => app.look(t.id)); $('#skip')?.addEventListener('click', () => app.skip(t)); $('#from')?.addEventListener('click', e => { e.target.remove(); app.startHere(t); });
       $('#reset')?.addEventListener('click', () => { const old = me.text; me.text = blank; me.home(); app.toast('Код очищено.', 'Повернути', () => { me.text = old; }); });

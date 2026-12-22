@@ -6,7 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Мови світу: українські літери сортуються за абеткою, uk-UA знає гривню. -->
+    <BlazorIcuDataFileName>icudt_no_CJK.dat</BlazorIcuDataFileName>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>none</DebugType>
     <PublishTrimmed>true</PublishTrimmed>
@@ -22,7 +23,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.csproj" />
     <!-- Код учня завантажується на льоту, тому ці бібліотеки обрізати не можна. -->
-    <TrimmerRootAssembly Include="System.Private.CoreLib;System.Runtime;System.Collections;System.Collections.Concurrent;System.Linq;System.Text.Json;System.Text.RegularExpressions;System.Threading;System.Threading.Thread;System.Runtime.Numerics;System.Text.Encoding.Extensions;System.Diagnostics.StackTrace;System.Reflection.Metadata;System.Memory;System.ObjectModel;System.ComponentModel;System.Runtime.InteropServices" />
+    <TrimmerRootAssembly Include="System.Private.CoreLib;System.Runtime;System.Collections;System.Collections.Concurrent;System.Linq;System.Text.Json;System.Text.RegularExpressions;System.Threading;System.Threading.Thread;System.Runtime.Numerics;System.Text.Encoding.Extensions;System.Diagnostics.StackTrace;System.Reflection.Metadata;System.Memory;System.ObjectModel;System.ComponentModel;System.Runtime.InteropServices;System.Text.Encoding.CodePages;System.Collections.NonGeneric;System.Collections.Specialized;System.Collections.Immutable;System.ComponentModel.Primitives;System.Linq.Expressions;System.Linq.Queryable;System.Linq.Parallel;System.Threading.Tasks.Parallel;System.Threading.Channels;Microsoft.CSharp;System.Security.Cryptography;System.Drawing.Primitives;System.Diagnostics.TraceSource" />
+    <TrimmerRootAssembly Include="System.Private.Xml.Linq;System.Private.Xml;System.Xml.ReaderWriter;System.Xml.XDocument" RootMode="Library" />
     <TrimmerRootAssembly Include="Support;Engine;Microsoft.CodeAnalysis;Microsoft.CodeAnalysis.CSharp" />
   </ItemGroup>
 </Project>

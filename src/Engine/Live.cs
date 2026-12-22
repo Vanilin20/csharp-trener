@@ -20,14 +20,23 @@ public static partial class Engine
 
     public static Response Check(Request q)
     {
-        var user = CSharpSyntaxTree.ParseText(q.Code, Parse, Explain.File, Encoding.UTF8);
-        var d = user.GetDiagnostics().Where(x => x.Severity == DiagnosticSeverity.Error).ToList();
-        if (d.Count == 0)
+        var model = Model(q.Code, q.Unity); var user = model.SyntaxTree; var r = new Response { Status = "ok" };
+        var d = user.GetDiagnostics().Where(x => x.Severity == DiagnosticSeverity.Error).ToList(); bool bare = d.Count == 0;
+        if (bare)
         {
-            var all = Own(user, q.Unity, out var t).GetDiagnostics(); d = all.Where(x => x.Severity == DiagnosticSeverity.Error && (x.Location.SourceTree == t || x.Location == Location.None)).ToList();
-            if (d.Count == 0) { var ok = Fail(new Response(), all.Where(x => x.Severity == DiagnosticSeverity.Warning && x.Location.SourceTree == t && Worth.Contains(x.Id)).ToList()); ok.Status = "ok"; return ok; }
+            var all = model.Compilation.GetDiagnostics(); d = all.Where(x => x.Severity == DiagnosticSeverity.Error && (x.Location.SourceTree == user || x.Location == Location.None)).ToList();
+            if (d.Count == 0) { Fail(r, all.Where(x => x.Severity == DiagnosticSeverity.Warning && x.Location.SourceTree == user && Worth.Contains(x.Id)).ToList()); r.Status = "ok"; }
         }
-        return d.Count == 0 ? new Response { Status = "ok" } : Fail(new Response(), d);
+        if (d.Count > 0)
+        {
+            Fail(r, d);
+            foreach (var x in d.Where(x => x.Id is "CS0103" or "CS0246" or "CS1061").Take(8))
+            {
+                var node = user.GetRoot().FindNode(x.Location.SourceSpan, getInnermostNodeForTie: true); var name = (node as SimpleNameSyntax ?? node.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().FirstOrDefault())?.Identifier.ValueText; var at = Explain.From(x);
+                if (r.Problems.FirstOrDefault(p => p.Line == at.Line && p.Col == at.Col && p.Id == at.Id) is { } p) p.Using = Missing(model.Compilation, name, x.Id == "CS1061");
+            }
+        }
+        r.Paint = Paint(model); return r;
     }
 
     static readonly string[] Keywords = "abstract as async await base bool break case catch char class const continue decimal default do double else enum event false finally float for foreach get if in int interface is long namespace new null object operator out override params private protected public readonly record ref return sealed set static string struct switch this throw true try using var virtual void when where while with yield".Split(' ');
@@ -74,17 +83,23 @@ public static partial class Engine
         {
             if (word.Length == 0) return res;
             if (Naming(root.FindToken(from))) return res; // тут людина сама придумує назву
+            res.Open = true;
             found = model.LookupSymbols(from).Where(s => s is not (ILocalSymbol or IRangeVariableSymbol) || s.Locations[0].SourceSpan.Start < from);
         }
         bool Fits(string n) => n.StartsWith(word, StringComparison.OrdinalIgnoreCase);
         var list = found.Where(s => s.CanBeReferencedByName && !s.Name.StartsWith('_') && Fits(s.Name) && s.Name is not ("Support" or "Microsoft" or "Internal") && s is not IMethodSymbol { MethodKind: not (MethodKind.Ordinary or MethodKind.ReducedExtension or MethodKind.LocalFunction) })
             .GroupBy(s => s.Name).Select(g => (sym: g.First(), n: g.Count()))
-            .Select(x => (rank: Rank(x.sym), hint: new Hint { Label = x.sym.Name, Kind = Kind(x.sym), Detail = Detail(x.sym, x.n, model, from) })).ToList();
-        if (!member) list.AddRange(Keywords.Where(Fits).Select(k => (1, new Hint { Label = k, Kind = "keyword", Detail = "" })));
+            .Select(x => (rank: Rank(x.sym), hint: new Hint { Label = x.sym.Name, Kind = Kind(x.sym), Detail = Detail(x.sym, x.n, model, from), Doc = DocId(x.sym) })).ToList();
+        if (!member) list.AddRange(Keywords.Where(Fits).Select(k => (rank: 1, hint: new Hint { Label = k, Kind = "keyword", Detail = "" })));
+        if (!member && word.Length > 2) // типи, для яких ще немає using: він допишеться сам
+            foreach (var ns in new[] { "System.Text", "System.Diagnostics", "System.Globalization", "System.Text.RegularExpressions", "System.Text.Json", "System.Numerics", "System.Collections", "System.Collections.Concurrent" })
+                if (Space(model.Compilation, ns) is { } space) foreach (var t in space.GetTypeMembers())
+                    if (t.DeclaredAccessibility == Accessibility.Public && Fits(t.Name) && list.All(x => x.hint.Label != t.Name)) list.Add((5, new Hint { Label = t.Name, Kind = Kind(t), Detail = ns, Doc = DocId(t), Using = ns }));
         const int max = 120; res.Full = list.Count <= max;
-        res.List = list.OrderBy(x => x.Item1).ThenBy(x => x.Item2.Label, StringComparer.OrdinalIgnoreCase).Take(max).Select(x => x.Item2).ToList();
+        res.List = list.OrderBy(x => x.Item2.Label == word ? 0 : 1).ThenBy(x => x.Item1).ThenBy(x => x.Item2.Label, StringComparer.OrdinalIgnoreCase).Take(max).Select(x => x.Item2).ToList();
         return res;
     }
+    static INamespaceSymbol Space(Compilation c, string name) { var n = c.GlobalNamespace; foreach (var p in name.Split('.')) if ((n = n.GetNamespaceMembers().FirstOrDefault(x => x.Name == p)) == null) return null; return n; }
     static bool Naming(SyntaxToken t) => t.Parent switch
     {
         VariableDeclaratorSyntax v => v.Identifier == t, ParameterSyntax p => p.Identifier == t && p.Type != null, SingleVariableDesignationSyntax => true, ForEachStatementSyntax f => f.Identifier == t,
@@ -99,7 +114,7 @@ public static partial class Engine
     static string Kind(ISymbol s) => s switch
     {
         ILocalSymbol or IParameterSymbol or IRangeVariableSymbol => "variable", IMethodSymbol => "method", IPropertySymbol => "property", IEventSymbol => "event",
-        IFieldSymbol { ContainingType.TypeKind: TypeKind.Enum } => "enum", IFieldSymbol => "field", INamespaceSymbol => "namespace", INamedTypeSymbol { TypeKind: TypeKind.Interface } => "interface", _ => "class",
+        IFieldSymbol { ContainingType.TypeKind: TypeKind.Enum } => "enum", IFieldSymbol => "field", INamespaceSymbol => "namespace", INamedTypeSymbol { TypeKind: TypeKind.Interface } => "interface", INamedTypeSymbol { TypeKind: TypeKind.Struct } => "struct", INamedTypeSymbol { TypeKind: TypeKind.Enum } => "enumtype", _ => "class",
     };
     static string Detail(ISymbol s, int n, SemanticModel m, int at)
     {

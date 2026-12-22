@@ -22,9 +22,18 @@ public partial class Program
         return JsonSerializer.Serialize(await Engine.Run(q), EngineJson.Default.Response);
     }
     [JSImport("write", "trener")] private static partial void Show(string text);
-    [JSImport("read", "trener")] private static partial string Ask(bool key);
+    [JSImport("read", "trener")] private static partial string Ask(int what);
     [JSExport]
     public static string Check(string json) => JsonSerializer.Serialize(Engine.Check(JsonSerializer.Deserialize(json, EngineJson.Default.Request)), EngineJson.Default.Response);
+    [JSExport]
+    public static string Info(string json) => JsonSerializer.Serialize(Engine.Info(Read(json)), EngineJson.Default.Tip);
+    [JSExport]
+    public static string Sign(string json) => JsonSerializer.Serialize(Engine.Sign(Read(json)), EngineJson.Default.Signs);
+    [JSExport]
+    public static string Find(string json) => JsonSerializer.Serialize(Engine.Find(Read(json)), EngineJson.Default.Uses);
+    [JSExport]
+    public static string Format(string json) => JsonSerializer.Serialize(new Tip { Text = Engine.Format(Read(json).Code) }, EngineJson.Default.Tip);
+    static Ask Read(string json) => JsonSerializer.Deserialize(json, EngineJson.Default.Ask);
     [JSExport]
     public static string Complete(string json) => JsonSerializer.Serialize(Engine.Complete(JsonSerializer.Deserialize(json, EngineJson.Default.Ask)), EngineJson.Default.Hints);
 }
