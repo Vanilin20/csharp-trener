@@ -1,6 +1,6 @@
 // Головна: кришка ноутбука, на яку клеяться зароблені наклейки, і аркуш із наклейкою за сьогодні.
 import { $, esc, wide, calm, wait, fit, days, cat } from './ui.js';
-import { sticker, face, hash } from './stickers.js';
+import { sticker, hash } from './stickers.js';
 
 // Куди лягають перші наклейки, частками вільного місця, і поворот.
 const DESK = { dveri: [.165, .215, -6], stan: [.215, .845, 5], otruta: [.47, .6, -5], bezpeka: [.4, .175, 8], kalkuliator: [.185, .365, 4], murakhy: [.625, .205, 7], tury: [.215, .635, -5], bilshe: [.425, .37, -4], napriam: [.39, .81, -11], zhyvyi: [.815, .115, 10], kupivlia: [.85, .285, -8] };
@@ -26,7 +26,7 @@ export function createLid(app) {
   const draw = s => { s.el.style.transform = `translate3d(${s.x}px,${s.y}px,0) translate(-50%,-50%) rotate(${s.r + (s.tilt || 0)}deg)`; };
   const put = s => { s.x = s.p[0] * zone.w; s.y = s.p[1] * zone.h; s.r = s.p[2]; s.el.style.width = s.w * k + 'px'; draw(s); };
   const label = s => s.el.setAttribute('aria-label', `Наклейка: ${app.task(s.id).title}. Відкрити код. Стрілки переклеюють`);
-  function make(id, html) { const [w, h] = sticker(app.task(id)), el = document.createElement('button'); el.className = 'st'; el.dataset.id = id; el.innerHTML = `<span>${html || h}</span>`; return { id, el, w, p: null, x: 0, y: 0, r: 0 }; }
+  function make(id) { const [w, h] = sticker(app.task(id)), el = document.createElement('button'); el.className = 'st'; el.dataset.id = id; el.innerHTML = `<span>${h}</span>`; return { id, el, w, p: null, x: 0, y: 0, r: 0 }; }
   const catBox = () => { const L = lid.getBoundingClientRect(), r = cage.getBoundingClientRect(); return { l: r.left - L.left + r.width * .1, r: r.right - L.left - r.width * .06, t: r.top - L.top + r.height * .08, b: r.bottom - L.top }; };
   const onCat = (x, y, m = 0) => { const b = catBox(); return x > b.l - m && x < b.r + m && y > b.t - m && y < b.b + m; };
   const onTape = (x, y, m) => { const e = $('#streak'); return x - m < e.offsetLeft + e.offsetWidth && y - m < e.offsetTop + e.offsetHeight; };
@@ -94,7 +94,7 @@ export function createLid(app) {
   function tell() { note('Спершу задача, потім наклейка.'); q.pat(); hush = setTimeout(note, 2200); }
   function serve() {
     prize?.el.remove(); prize = null; const id = won || now.id; $('#prize').innerHTML = ''; if (!id) return;
-    const s = prize = make(id, won ? null : face(app.task(id))); s.el.classList.add('prize'); s.el.setAttribute('aria-label', won ? 'Приклеїти наклейку' : 'Наклейка за сьогоднішню задачу'); lid.append(s.el); $('#prize').innerHTML = s.el.innerHTML; seat();
+    const s = prize = make(id); s.el.classList.add('prize'); s.el.setAttribute('aria-label', won ? 'Приклеїти наклейку' : 'Наклейка за сьогоднішню задачу'); lid.append(s.el); $('#prize').innerHTML = s.el.innerHTML; seat();
     for (const i of s.el.querySelectorAll('img')) if (!i.complete) i.onload = seat;
   }
   function seat() {

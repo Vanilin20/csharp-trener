@@ -28,5 +28,3 @@ export const hash = s => [...s].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0,
 /** Повертає [ширина, html] для задачі. Свого малюнка немає лише в щойно доданої задачі: tests/stickers.test.mjs про це скаже. */
 export const sticker = t => HAND[t.id] || DRAWN[t.id] || [104, art(100, 100, disc(50), '#8a5be0', tx(50, 68, 50, '#fff', 'C#', 'Rubik', 'font-weight="900"'))];
 export const drawn = id => id in HAND || id in DRAWN;
-/** До розв'язку головна не видає теми: наклейка лежить зворотом догори. */
-export const face = t => HAND[t.id] ? HAND[t.id][1] : art(100, 100, disc(50), '#b9cacd', tx(50, 69, 54, INK, '?', 'Rubik', 'font-weight="800"'));
