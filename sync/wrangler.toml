@@ -2,8 +2,10 @@ name = "csharp-trener"
 main = "worker.js"
 compatibility_date = "2026-01-01"
 
-[vars]
-ORIGINS = "https://vanilin20.github.io,http://localhost:5188"
+[[d1_databases]]
+binding = "DB"
+database_name = "csharp-trener"
+database_id = "c730f189-d55a-400f-b37c-f2a2bba61d29"
 
 # Двічі на годину дивиться, кому час нагадати
 [triggers]

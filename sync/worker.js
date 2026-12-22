@@ -2,19 +2,20 @@
 // POST /sync {code, since, changes:[{k,v,at}]} -> {seq, items, more}
 // POST /key -> {key}      POST /push {code, endpoint, tz, off?}      POST /test {code}
 const LIMIT = { item: 100_000, items: 8000, page: 300, changes: 100, users: 40 };
+const ORIGINS = ["https://vanilin20.github.io", "http://localhost:5188"];
 const enc = new TextEncoder();
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 export default {
   async fetch(req, env) {
-    const origin = req.headers.get('origin') || '', ok = env.ORIGINS.split(',').includes(origin);
+    const origin = req.headers.get('origin') || '', ok = ORIGINS.includes(origin);
     const cors = { 'access-control-allow-origin': ok ? origin : 'null', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST', 'access-control-max-age': '86400', vary: 'origin' };
     const send = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json', ...cors } });
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     if (req.method !== 'POST' || !ok) return send({ error: 'no' }, 403);
     try {
       const path = new URL(req.url).pathname;
-      if (path === '/key') return send({ key: env.VAPID_PUBLIC });
+      if (path === '/key') return send({ key: (await vapid(env.DB)).pub });
       const b = await req.json(); if (!/^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/.test(b.code || '')) return send({ error: 'code' }, 400);
       const user = b64(await crypto.subtle.digest('SHA-256', enc.encode(b.code)));
       if (path === '/sync') return send(await sync(env.DB, user, b));
@@ -83,17 +84,27 @@ export async function remind(env, date) {
   return notify(env, due.map(r => r.endpoint));
 }
 
+/** Ключ, яким підписуються сповіщення. Створюється сам під час першого звертання й живе лише в базі. */
+async function vapid(db) {
+  const read = async () => JSON.parse((await db.prepare("SELECT v FROM meta WHERE k='vapid'").first())?.v || "null");
+  let k = await read(); if (k) return k;
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  k = { pub: b64(await crypto.subtle.exportKey("raw", pair.publicKey)), jwk: await crypto.subtle.exportKey("jwk", pair.privateKey) };
+  await db.prepare("INSERT OR IGNORE INTO meta(k, v) VALUES('vapid', ?)").bind(JSON.stringify(k)).run(); return read();
+}
+
 /** Порожнє сповіщення: текст складає сам телефон, тому нічого особистого через Google чи Apple не йде. */
 async function notify(env, endpoints) {
-  const key = await crypto.subtle.importKey('jwk', JSON.parse(env.VAPID_PRIVATE), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  if (!endpoints.length) return 0;
+  const v = await vapid(env.DB), key = await crypto.subtle.importKey("jwk", v.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const tokens = {}; let sent = 0;
   for (const e of endpoints) {
     const aud = new URL(e).origin;
     if (!tokens[aud]) {
-      const body = b64(enc.encode('{"typ":"JWT","alg":"ES256"}')) + '.' + b64(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: env.ORIGINS.split(',')[0] })));
+      const body = b64(enc.encode('{"typ":"JWT","alg":"ES256"}')) + '.' + b64(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: ORIGINS[0] })));
       tokens[aud] = body + '.' + b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(body)));
     }
-    const r = await fetch(e, { method: 'POST', headers: { authorization: `vapid t=${tokens[aud]}, k=${env.VAPID_PUBLIC}`, ttl: '7200', urgency: 'high', topic: 'daily' } });
+    const r = await fetch(e, { method: 'POST', headers: { authorization: `vapid t=${tokens[aud]}, k=${v.pub}`, ttl: '7200', urgency: 'high', topic: 'daily' } });
     if (r.status === 404 || r.status === 410) await env.DB.prepare('DELETE FROM subs WHERE endpoint=?').bind(e).run();
     else if (r.ok) sent++; else console.error('push', r.status, await r.text());
   }

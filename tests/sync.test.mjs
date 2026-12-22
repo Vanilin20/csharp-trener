@@ -7,11 +7,9 @@ function d1() {
   const st = (sql, a = []) => ({ bind: (...x) => st(sql, x), first: async () => db.prepare(sql).get(...a) ?? null, all: async () => ({ results: db.prepare(sql).all(...a) }), run: async () => db.prepare(sql).run(...a) });
   return { raw: db, prepare: s => st(s), batch: async l => { db.exec('BEGIN'); try { for (const x of l) await x.run(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } } };
 }
-const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
-const pub = Buffer.from(await crypto.subtle.exportKey('raw', pair.publicKey)).toString('base64url');
-const mk = async () => ({ DB: d1(), ORIGINS: 'https://a.test', VAPID_PUBLIC: pub, VAPID_PRIVATE: JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey)) });
+const mk = async () => ({ DB: d1() });
 const C = 'ABCDE-FGHJK-LMNPQ-RSTUV', D = 'ABCDE-FGHJK-LMNPQ-RSTUW';
-const call = async (env, path, body, origin = 'https://a.test') => { const r = await worker.fetch(new Request('https://w' + path, { method: 'POST', headers: { origin }, body: JSON.stringify(body) }), env); return { status: r.status, ...(await r.json()) }; };
+const call = async (env, path, body, origin = 'https://vanilin20.github.io') => { const r = await worker.fetch(new Request('https://w' + path, { method: 'POST', headers: { origin }, body: JSON.stringify(body) }), env); return { status: r.status, ...(await r.json()) }; };
 
 test('запис з одного пристрою приходить на інший, чужий код нічого не бачить', async () => {
   const env = await mk();
@@ -44,8 +42,10 @@ test('нагадує у свій час, мовчить після задачі,
     await call(env, '/sync', { code: C, since: 0 }); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/x', tz: 'Europe/Warsaw' });
     const at = h => new Date(`2026-12-22T${h}:00Z`);
     assert.equal(await remind(env, at('11:00')), 1); assert.equal(await remind(env, at('11:30')), 0);
+    const { key } = await call(env, "/key", {}), pub = await crypto.subtle.importKey("raw", Buffer.from(key, "base64url"), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    assert.ok(sent[0].authorization.endsWith(", k=" + key));
     const [, t] = sent[0].authorization.match(/^vapid t=([^,]+), k=/), [h, p, s] = t.split('.');
-    assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pair.publicKey, Buffer.from(s, 'base64url'), Buffer.from(h + '.' + p))); assert.equal(JSON.parse(Buffer.from(p, 'base64url')).aud, 'https://fcm.googleapis.com');
+    assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, Buffer.from(s, 'base64url'), Buffer.from(h + '.' + p))); assert.equal(JSON.parse(Buffer.from(p, 'base64url')).aud, 'https://fcm.googleapis.com');
     await call(env, '/sync', { code: C, since: 0, changes: [{ k: 'sol:1', v: { task: 't', code: '', at: 1, day: '2026-12-22' }, at: 1 }, { k: 'settings', v: { times: ['16:00', ''] }, at: 1 }] });
     assert.equal(await remind(env, at('20:00')), 0);
     assert.equal(await remind(env, new Date('2026-12-23T11:00:00Z')), 0); assert.equal(await remind(env, new Date('2026-12-23T15:00:00Z')), 1);
