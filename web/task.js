@@ -3,6 +3,7 @@ import { $, esc, icon, rich, skeleton, syntaxHtml, wide, cat, plural } from './u
 import { createEditor } from './editor.js';
 import { createTerm } from './term.js';
 import * as runner from './runner.js';
+import { wrap } from './wrap.js';
 
 const KEYS = ['Tab', ';', '{', '}', '(', ')', '"', '=', '<', '>', '+', '-', '.', ',', '[', ']', '!', '&', '|', '$', "'"];
 const FRIENDS = [['black', 'Чорний кіт'], ['calico', 'Триколірна кішка'], ['siam', 'Сіамський кіт'], ['grey', 'Смугастий кіт']];
@@ -24,13 +25,14 @@ const input = x => x.main != null ? io('Перевірка', x.main) : x.in ? io
 /** app: { store, solved(t) → версії, isToday(t), isStart(t), startCode(t), toast, back, look, sheet, skip, startHere, pass(t, code) } */
 export function createTask(app) {
   const box = $('#task'), store = app.store; let now = null, ed, busy = false, warns = 0, errs = [];
-  box.innerHTML = `<header><button class="ic" data-back aria-label="Назад">${icon('back')}</button><h1></h1><button class="btn alt syn">Синтаксис</button><button class="btn" id="run" title="F5" aria-label="Запустити">${icon('play')}<span>Запустити</span></button><button class="btn go" id="check" title="Ctrl+Enter">Перевірити</button></header>
+  box.innerHTML = `<header><button class="ic" data-back aria-label="Назад">${icon('back')}</button><h1></h1><button class="btn alt syn">Синтаксис</button><button class="btn" id="run" title="F5" aria-label="Запустити">${icon('play')}<span>Запустити</span></button><button class="btn go" id="check" title="Ctrl+Enter">Перевірити</button><button class="btn alt" id="anew">Заново</button></header>
     <details id="cond"><summary><span></span>${icon('down')}</summary><div id="t-text"></div></details><button class="syn link">Синтаксис</button><div id="code"></div><div id="out" hidden tabindex="0" aria-live="polite"></div>
     <div id="stat"><div role="status"></div><canvas id="pet"></canvas><div class="crew">${FRIENDS.map(() => '<canvas></canvas>').join('')}</div></div><div id="keys" aria-label="Символи">${KEYS.map(k => `<button type="button" tabindex="-1">${esc(k)}</button>`).join('')}</div>`;
   const crew = [cat($('#pet'), 'face', { pad: 0 }), ...[...box.querySelectorAll('.crew canvas')].map((c, i) => cat(c, 'crew-' + FRIENDS[i][0], { pad: 0, who: FRIENDS[i][1] }))], out = $('#out'), cond = $('#cond'), text = $('#t-text');
   $('#keys').addEventListener('pointerdown', e => e.target.closest('button') && e.preventDefault()); $('#keys').addEventListener('mousedown', e => e.preventDefault());
   $('#keys').onclick = e => { const b = e.target.closest('button'); if (b) ed?.type(b.textContent); };
   $('#run').onclick = () => go(false); $('#check').onclick = () => go(true);
+  $('#anew').onclick = () => { const me = ed, old = me.text; if (term.live) runner.stop(); term.close(); if (old === SAND) return; me.text = SAND; app.toast('Код очищено.', 'Повернути', () => { me.text = old; }); };
   document.addEventListener('keydown', e => { if (e.key === 'F5' && !box.hidden && !e.defaultPrevented) { e.preventDefault(); go(false); } });
   for (const b of box.querySelectorAll('.syn')) b.onclick = () => { const p = now.block.syntax, one = p.filter(x => x.title === now.topic); app.sheet(one.length ? now.topic : now.block.title, `<div class="syntax${one.length ? ' one' : ''}">${syntaxHtml(one.length ? one : p)}</div>`); };
 
@@ -83,14 +85,14 @@ export function createTask(app) {
     /** t: задача або null для пісочниці. */
     show(t) {
       this.hide(); now = t; errs = []; warns = 0; const mine = t ? app.solved(t) : [], sand = t ? null : store.get('sandbox'), ex = t?.tests[0]; blank = t ? app.startCode(t) : '';
-      $('h1', box).textContent = t ? t.title : 'Пісочниця'; box.classList.toggle('sand', !t); $('#check').hidden = !t; $('#run').className = 'btn ' + (t ? 'alt' : 'go'); for (const b of box.querySelectorAll('.syn')) b.hidden = !t; $('#cond summary span').textContent = 'Умова'; print('');
+      $('h1', box).textContent = t ? t.title : 'Пісочниця'; box.classList.toggle('sand', !t); $('#check').hidden = !t; $('#anew').hidden = !!t; $('#run').className = 'btn ' + (t ? 'alt' : 'go'); for (const b of box.querySelectorAll('.syn')) b.hidden = !t; $('#cond summary span').textContent = 'Умова'; print('');
       const before = t && app.before(t); text.innerHTML = !t ? '' : `${rich(t.text)}${before ? `<p>Це продовження задачі <a href="#/t/${before.id}">${esc(before.title)}</a>. Розв'яжи спершу її, і твій код уже чекатиме тут.</p>` : ''}
         ${t.need?.length ? `<p>Використай: ${t.need.map(n => `<code>${esc(n)}</code>`).join(', ')}</p>` : ''}${t.ban?.length ? `<p>Не використовуй: ${t.ban.map(n => `<code>${esc(n)}</code>`).join(', ')}</p>` : ''}
         <div class="io">${ex.main != null ? t.unity ? io('Як твій код використають', ex.main) : '' : ex.in ? io('Ввід', ex.in) : ''}${io(ex.main != null && !t.unity ? 'Що має вивести Main' : 'Вивід', ex.out)}</div>
         <details class="hint"><summary>Підказка ${icon('down')}</summary><pre>${skeleton(t.hint)}</pre></details>
         <div class="more">${mine.length ? `<button id="mine">Мої версії: ${mine.length}</button>` : ''}<button id="reset">Почати спочатку</button>${app.isToday(t) ? '<button id="skip">Відкласти на потім</button>' : ''}${app.isStart(t) ? '' : '<button id="from">Іти щодня з цієї задачі</button>'}</div>`;
-      cond.open = !!t || wide.matches; text.scrollTop = cond.scrollTop = 0;
-      ed = createEditor($('#code'), { doc: t ? store.get('draft:' + t.id) ?? blank : !sand || sand.code === 'Console.WriteLine("Привіт!");\n' ? SAND : sand.code, hint: mine.length ? 'Твій код збережено в «Мої версії». Тут можна написати інакше.' : '', ask: (k, d) => runner.ask(k, { ...d, unity: !!t?.unity }), onChange: later, onRun: () => go(false), onCheck: () => go(!!t), onProblems: p => { errs = p.filter(x => !x.warn); warns = p.length - errs.length; idle(); } });
+      const old = t && store.get('draft:' + t.id); cond.open = !!t || wide.matches; text.scrollTop = cond.scrollTop = 0;
+      ed = createEditor($('#code'), { doc: t ? old == null ? blank : t.unity || ex.main != null ? old : wrap(old) : !sand?.code?.trim() || sand.code === 'Console.WriteLine("Привіт!");\n' ? SAND : wrap(sand.code), hint: mine.length ? 'Твій код збережено в «Мої версії». Тут можна написати інакше.' : '', ask: (k, d) => runner.ask(k, { ...d, unity: !!t?.unity }), onChange: later, onRun: () => go(false), onCheck: () => go(!!t), onProblems: p => { errs = p.filter(x => !x.warn); warns = p.length - errs.length; idle(); } });
       const me = ed; ed.view.contentDOM.addEventListener('focus', () => { if (!wide.matches) cond.open = false; });
       if (ed.text === blank) ed.home(); $('#mine')?.addEventListener('click', () => app.look(t.id)); $('#skip')?.addEventListener('click', () => app.skip(t)); $('#from')?.addEventListener('click', e => { e.target.remove(); app.startHere(t); });
       $('#reset')?.addEventListener('click', () => { const old = me.text; me.text = blank; me.home(); app.toast('Код очищено.', 'Повернути', () => { me.text = old; }); });
