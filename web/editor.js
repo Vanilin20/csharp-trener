@@ -1,54 +1,55 @@
-import { EditorState, Compartment } from '@codemirror/state';
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentMore, indentLess, insertNewlineAndIndent } from '@codemirror/commands';
+import { EditorState, Prec } from '@codemirror/state';
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, tooltips, placeholder } from '@codemirror/view';
+import { defaultKeymap, history, historyKeymap, indentMore, indentLess } from '@codemirror/commands';
 import { StreamLanguage, indentUnit, bracketMatching, syntaxHighlighting, HighlightStyle, indentOnInput } from '@codemirror/language';
 import { csharp } from '@codemirror/legacy-modes/mode/clike';
-import { closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap, completeAnyWord } from '@codemirror/autocomplete';
-import { setDiagnostics, lintGutter } from '@codemirror/lint';
+import { closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap, completionStatus, acceptCompletion } from '@codemirror/autocomplete';
+import { linter, setDiagnostics } from '@codemirror/lint';
 import { tags as t } from '@lezer/highlight';
 
 const colors = HighlightStyle.define([
-  { tag: [t.keyword, t.modifier, t.controlKeyword, t.atom, t.bool, t.null], color: 'var(--c-key)' },
-  { tag: [t.typeName, t.className, t.standard(t.variableName), t.standard(t.typeName)], color: 'var(--c-type)' },
-  { tag: [t.string, t.character, t.special(t.string)], color: 'var(--c-str)' },
-  { tag: t.number, color: 'var(--c-num)' },
-  { tag: t.comment, color: 'var(--c-com)', fontStyle: 'italic' },
-  { tag: [t.meta, t.processingInstruction], color: 'var(--c-com)' },
-  { tag: [t.function(t.variableName), t.definition(t.variableName)], color: 'var(--c-fn)' },
+  { tag: [t.keyword, t.modifier, t.controlKeyword, t.atom, t.bool, t.null, t.standard(t.variableName), t.standard(t.typeName), t.typeName], color: 'var(--kw)' },
+  { tag: [t.string, t.character, t.special(t.string)], color: 'var(--str)' }, { tag: t.number, color: 'var(--num)' }, { tag: [t.comment, t.meta], color: 'var(--com)' },
 ]);
-const theme = EditorView.theme({
-  '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--ink)', fontSize: 'var(--code-size)' },
-  '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.55', overflow: 'auto' },
-  '.cm-content': { padding: '12px 0', caretColor: 'var(--accent)' },
-  '.cm-gutters': { backgroundColor: 'transparent', color: 'var(--faint)', border: 'none' },
-  '.cm-activeLine': { backgroundColor: 'var(--line-bg)' }, '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--ink)' },
-  '&.cm-focused': { outline: 'none' }, '.cm-cursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
-  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: 'var(--sel) !important' },
-  '.cm-matchingBracket, &.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--sel)', color: 'inherit' },
-  '.cm-tooltip': { backgroundColor: 'var(--card)', border: '1px solid var(--edge)', color: 'var(--ink)', borderRadius: '8px', overflow: 'hidden' },
-  '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'var(--sel)', color: 'var(--ink)' },
-});
+// Поки компілятор ще вантажиться, підказуємо слова мови й те, що вже є в коді.
+const WORDS = 'Console Math List Dictionary int string double bool char var void if else while for foreach in do switch case break continue return new true false null class public private static using try catch'.split(' ');
 
-export function createEditor(parent, { doc = '', readOnly = false, onChange, onRun } = {}) {
+/** Місце помилки в тексті. «Бракує ;» не має довжини, тому підкреслюється останнє слово перед ним. */
+function range(doc, p) {
+  const l = doc.line(Math.min(Math.max(1, p.line), doc.lines)), e = doc.line(Math.min(Math.max(p.line, p.endLine || p.line), doc.lines));
+  let from = Math.min(l.to, l.from + Math.max(0, p.col - 1)), to = Math.min(e.to, e.from + Math.max(0, (p.endCol || p.col) - 1));
+  if (to <= from) { const w = l.text.slice(0, from - l.from).match(/(\w+\W*|.)$/); to = from; if (w) from -= w[0].length; else to = Math.min(l.to, from + 1); }
+  return { from, to };
+}
+
+/** ask(kind, data) питає компілятор: 'check' → problems, 'complete' → { from, full, list }; null, якщо він ще не готовий. */
+export function createEditor(parent, { doc = '', hint = '', ask, onChange, onRun, onCheck, onProblems } = {}) {
+  const words = c => {
+    const w = c.matchBefore(/[A-Za-z_]\w*/); if (!w || w.text.length < 2 && !c.explicit) return null;
+    const own = new Set(c.state.doc.toString().match(/\b[A-Za-z_]\w+\b/g)); own.delete(w.text); return { from: w.from, options: [...new Set([...WORDS, ...own])].map(label => ({ label })), validFor: /^\w*$/ };
+  };
+  const complete = async c => {
+    if (!c.explicit && !/[\w.]/.test(c.state.sliceDoc(c.pos - 1, c.pos))) return null;
+    const r = await ask('complete', { code: c.state.doc.toString(), pos: c.pos }); if (!r) return words(c); if (c.aborted || !r.list.length) return null;
+    return { from: r.from, options: r.list.map((x, i) => ({ label: x.label, detail: x.detail, boost: 50 - i })), validFor: r.full ? /^\w*$/ : undefined };
+  };
+  const show = (d, list) => list.filter(p => p.line > 0).map(p => ({ ...range(d, p), severity: 'error', message: p.text }));
+  const take = v => completionStatus(v.state) === 'active' && acceptCompletion(v);
+  const tab = v => { if (take(v)) return true; if (v.state.selection.ranges.some(r => !r.empty)) return indentMore(v); v.dispatch(v.state.replaceSelection('    ')); return true; };
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc,
       extensions: [
-        lineNumbers(), highlightSpecialChars(), history(), drawSelection(), indentOnInput(), bracketMatching(),
-        StreamLanguage.define(csharp), syntaxHighlighting(colors), theme, indentUnit.of('    '), EditorState.tabSize.of(4),
-        EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly),
-        EditorView.contentAttributes.of({ 'aria-label': readOnly ? 'Код' : 'Редактор коду', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }),
-        ...(readOnly ? [EditorView.lineWrapping] : [
-          highlightActiveLine(), highlightActiveLineGutter(), closeBrackets(), lintGutter(),
-          autocompletion({ override: [completeAnyWord], activateOnTyping: true }),
-          keymap.of([
-            { key: 'Mod-Enter', run: () => (onRun?.(), true), preventDefault: true },
-            { key: 'Tab', run: v => v.state.selection.ranges.some(r => !r.empty) ? indentMore(v) : (v.dispatch(v.state.replaceSelection('    ')), true), shift: indentLess },
-            ...closeBracketsKeymap, ...completionKeymap, ...historyKeymap, ...defaultKeymap,
-          ]),
-          EditorView.updateListener.of(u => { if (u.docChanged) onChange?.(u.state.doc.toString()); }),
-        ]),
+        Prec.highest(keymap.of([
+          { key: 'Tab', run: tab, shift: indentLess }, { key: 'Mod-Enter', run: () => (onCheck?.(), true), preventDefault: true }, { key: 'F5', run: () => (onRun?.(), true), preventDefault: true }])),
+        lineNumbers(), history(), drawSelection(), indentOnInput(), bracketMatching(), closeBrackets(), highlightActiveLine(), highlightActiveLineGutter(), placeholder(hint),
+        StreamLanguage.define(csharp), syntaxHighlighting(colors), indentUnit.of('    '), EditorState.tabSize.of(4), tooltips({ parent: document.body }),
+        EditorView.contentAttributes.of({ 'aria-label': 'Редактор коду', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }),
+        autocompletion({ override: [complete], icons: false, interactionDelay: 0, activateOnTypingDelay: 60 }),
+        linter(async v => { const d = v.state.doc, r = await ask('check', { code: d.toString() }); if (!r) return []; if (v.state.doc.eq(d)) onProblems?.(r.problems); return show(d, r.problems); }, { delay: 350 }),
+        keymap.of([...closeBracketsKeymap, ...completionKeymap, ...historyKeymap, ...defaultKeymap]),
+        EditorView.updateListener.of(u => { if (u.docChanged) onChange?.(u.state.doc.toString()); }),
       ],
     }),
   });
@@ -56,17 +57,14 @@ export function createEditor(parent, { doc = '', readOnly = false, onChange, onR
     view, get text() { return view.state.doc.toString(); },
     set text(s) { view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: s } }); },
     focus() { view.focus(); },
+    /** Кнопки символів на телефоні. */
     type(s) {
-      if (s === '⏎') return void insertNewlineAndIndent(view);
-      const pairs = { '{': '}', '(': ')', '[': ']', '"': '"' }; const { from, to } = view.state.selection.main;
-      const ins = s === '⇥' ? '    ' : s, close = pairs[s] || '';
-      view.dispatch({ changes: { from, to, insert: ins + close }, selection: { anchor: from + ins.length }, scrollIntoView: true }); view.focus();
+      if (s === 'Tab') { tab(view); return view.focus(); }
+      const close = { '{': '}', '(': ')', '[': ']', '"': '"' }[s] || '', { from, to } = view.state.selection.main;
+      view.dispatch({ changes: { from, to, insert: s + close }, selection: { anchor: from + s.length }, scrollIntoView: true, userEvent: 'input.type' }); view.focus();
     },
-    goto(line) { const l = view.state.doc.line(Math.min(Math.max(1, line), view.state.doc.lines)); view.dispatch({ selection: { anchor: l.from }, scrollIntoView: true }); view.focus(); },
-    marks(problems) {
-      const d = problems.filter(p => p.line > 0).map(p => { const l = view.state.doc.line(Math.min(p.line, view.state.doc.lines)); return { from: l.from, to: Math.max(l.to, l.from), severity: 'error', message: p.text }; });
-      view.dispatch(setDiagnostics(view.state, d));
-    },
+    goto(p) { const r = range(view.state.doc, p); view.dispatch({ selection: { anchor: r.to }, scrollIntoView: true }); view.focus(); },
+    marks(problems) { view.dispatch(setDiagnostics(view.state, show(view.state.doc, problems))); },
     destroy() { view.destroy(); },
   };
 }

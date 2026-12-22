@@ -7,6 +7,7 @@ const ready = (async () => {
   const api = (await getAssemblyExports(getConfig().mainAssemblyName)).Program;
   // Перша компіляція найповільніша, тому робимо її заздалегідь.
   await api.Run(JSON.stringify({ code: 'Console.WriteLine(1);', tests: [{ in: '' }] }));
+  api.Complete(JSON.stringify({ code: 'Console.', pos: 8 }));
   postMessage({ type: 'ready' });
   return api;
 })().catch(e => { postMessage({ type: 'broken', error: String(e && e.message || e) }); throw e; });
@@ -14,7 +15,7 @@ const ready = (async () => {
 onmessage = async ({ data }) => {
   try {
     const api = await ready;
-    postMessage({ type: 'result', id: data.id, result: JSON.parse(await api.Run(JSON.stringify(data.request))) });
+    postMessage({ type: 'result', id: data.id, result: JSON.parse(await api[data.kind](JSON.stringify(data.request))) });
   } catch (e) {
     postMessage({ type: 'crash', id: data.id, error: String(e && e.message || e) });
   }

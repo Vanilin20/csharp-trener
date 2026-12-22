@@ -1,0 +1,78 @@
+== Файли
+Клас `File` читає й пише файл однією командою. Для великих файлів беруть потоки: `StreamWriter` пише, `StreamReader` читає рядок за рядком. `using` закриває файл сам.
+--- code
+File.WriteAllText("a.txt", "раз\n");
+File.AppendAllText("a.txt", "два\n");            // дописати в кінець
+Console.WriteLine(File.Exists("a.txt"));
+Console.WriteLine(File.ReadAllLines("a.txt").Length);
+
+using (var w = new StreamWriter("b.txt"))
+{
+    w.WriteLine("перший");
+    w.WriteLine("другий");
+}
+using (var r = new StreamReader("b.txt"))
+{
+    string line;
+    while ((line = r.ReadLine()) != null) Console.WriteLine(line);
+}
+File.Delete("a.txt");
+File.Delete("b.txt");
+
+== JSON
+Текст, у який зручно зберегти об'єкт. `Serialize` робить з об'єкта текст, `Deserialize<T>` навпаки. Зберігаються властивості з `get` і `set`. Зіпсований текст кидає `JsonException`.
+--- code
+using System.Text.Json;
+
+string json = JsonSerializer.Serialize(new Pet { Name = "Rex", Age = 3 });
+Console.WriteLine(json);
+
+Pet p = JsonSerializer.Deserialize<Pet>(json);
+Console.WriteLine(p.Age);
+
+try { JsonSerializer.Deserialize<Pet>("{ой"); }
+catch (JsonException) { Console.WriteLine("зіпсовано"); }
+
+class Pet
+{
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+
+== yield
+Метод, що видає значення по одному. `yield return` віддає чергове й завмирає, доки не попросять наступне. Тип результату `IEnumerable<T>`.
+--- code
+foreach (int x in Odd().Take(3)) Console.WriteLine(x);
+
+IEnumerable<int> Odd()
+{
+    int n = 1;
+    while (true)            // не страшно: зупиняється той, хто бере
+    {
+        yield return n;
+        n += 2;
+    }
+}
+
+== async і await
+Метод з `async` може чекати, не блокуючи програму. `await` чекає на результат. Замість `int` такий метод повертає `Task<int>`, замість `void` просто `Task`. `Task.WhenAll` чекає на всі одразу.
+--- code
+int a = await Cook("суп", 5);
+Console.WriteLine(a);
+
+int[] all = await Task.WhenAll(Cook("чай", 5), Cook("сік", 5));
+Console.WriteLine(all.Length);
+
+async Task<int> Cook(string what, int ms)
+{
+    Console.WriteLine("готую " + what);
+    await Task.Delay(ms);
+    return ms;
+}
+---
+Щоб довгу справу можна було спинити, передають `CancellationToken`. Після скасування `await` кидає `OperationCanceledException`.
+--- code
+var source = new CancellationTokenSource();
+source.Cancel();
+try { await Task.Delay(1000, source.Token); }
+catch (OperationCanceledException) { Console.WriteLine("скасовано"); }

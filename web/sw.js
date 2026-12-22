@@ -21,11 +21,24 @@ self.addEventListener('fetch', e => {
   e.respondWith(caches.open(CACHE).then(c => c.match(u.href.endsWith('/') ? at('index.html') : u.href)).then(r => r || fetch(e.request)));
 });
 
-const texts = ['Сьогодні ще жодної задачі. Одної вистачить.', 'Стрік чекає на сьогоднішню задачу.', 'Є 15 хвилин? Саме на одну задачу.', 'День ще не зараховано. Задача вже відкрита.'];
+// Шарпик нагадує по-своєму: удень спокійно, під вечір ниє, перед ніччю драматизує. Саму задачу не видає.
+const TEXTS = {
+  day: [['Шарпик тримає наклейку', 'Забереш після задачі. Одної вистачить.'], ['Є хвилин п\'ятнадцять?', 'Саме на одну задачу. Шарпик почекає.'], ['Шарпик поправив окуляри', 'Він готовий дивитися, як ти пишеш код.'], ['Нова наклейка вже тут', 'Не вистачає тільки твого коду.']],
+  evening: [['Шарпик сидить на клавіатурі', 'І не злізе, доки не буде задачі.'], ['Ти ж не забудеш про мене?', 'Шарпик дивиться крізь окуляри. Дуже уважно.'], ['Наклейка сумує', 'Шарпик уже придумав, куди її приклеїти.'], ['Шарпик нічого не каже', 'Просто сидить біля ноутбука й чекає.']],
+  night: [['Шарпик зняв окуляри', n => `Він не хоче бачити, як згорить ${n}.`], ['Це кінець?', n => `${n} поспіль. Ще можна врятувати однією задачею.`], ['Шарпик пише заповіт', n => `Там ${n} поспіль і одна неприклеєна наклейка.`], ['Останній шанс на сьогодні', n => `${n} поспіль висять на одному кігті.`]],
+  fresh: [['Шарпик ще не спить', 'Одна задача, і почнеться твоя серія.'], ['Кришка майже порожня', 'Шарпик просить хоч одну наклейку перед сном.']],
+};
+const days = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дні' : 'днів'}`;
+const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** last: день останньої задачі, streak: скільки їх поспіль було того дня. */
+function remind(now, last, streak) {
+  if (last === dayOf(now)) return ['Шарпик задоволений', 'На сьогодні готово. До завтра.'];
+  const alive = last === dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12)) ? streak : 0, h = now.getHours(), l = h < 5 || h >= 20 ? alive > 1 ? TEXTS.night : TEXTS.fresh : h < 15 ? TEXTS.day : TEXTS.evening;
+  const [title, body] = l[now.getDate() % l.length]; return [title, typeof body === 'function' ? body(days(alive)) : body];
+}
 self.addEventListener('push', e => e.waitUntil((async () => {
-  const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  let last = ''; try { last = await (await (await caches.open('trener-state')).match('/last-day')).text(); } catch { }
-  const body = last === today ? 'Сьогодні вже зараховано. Гарна робота.' : texts[(d.getDate() + d.getHours()) % texts.length];
-  await registration.showNotification('Тренажер C#', { body, icon: at('icon-192.png'), badge: at('badge.png'), tag: 'daily', renotify: true });
+  let last = '', streak = 0; try { const c = await caches.open('trener-state'); last = await (await c.match('/last-day')).text(); streak = +await (await c.match('/streak')).text() || 0; } catch { }
+  const [title, body] = remind(new Date(), last, streak);
+  await registration.showNotification(title, { body, icon: at('im/note.png'), badge: at('badge.png'), tag: 'daily', renotify: true, lang: 'uk' });
 })()));
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(clients.matchAll({ type: 'window' }).then(l => l[0] ? l[0].focus() : clients.openWindow(registration.scope))); });

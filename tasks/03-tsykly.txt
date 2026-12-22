@@ -2,7 +2,7 @@
 
 == while
 
-### otruta | Отрута
+### otruta | Poison
 need: while
 У ворога 100 HP. Отрута знімає `d` здоров'я за хід. Зчитай `d` і виводь здоров'я після кожного ходу, доки ворог живий. Нижче нуля не опускайся: якщо вийшло менше, виведи 0.
 В останньому рядку виведи кількість ходів.
@@ -13,6 +13,16 @@ need: while
 20
 0
 Ходів: 3
+--- hint
+int hp = 100, ходи = 0;
+while (ворог живий)
+{
+    відняти отруту
+    if (нижче нуля) поставити 0
+    порахувати хід
+    вивести hp
+}
+вивести кількість ходів
 --- sol
 int d = int.Parse(Console.ReadLine());
 int hp = 100, turns = 0;
@@ -35,7 +45,7 @@ Console.WriteLine($"Ходів: {turns}");
 ===
 500
 
-### parol | Пароль
+### parol | Password
 need: while
 Читай рядки, доки не введуть `мураха`. Після кожної неправильної спроби виводь `Ні`. Коли пароль правильний, виведи `Вхід дозволено з N спроби`, де N номер спроби.
 --- in
@@ -46,6 +56,14 @@ need: while
 Ні
 Ні
 Вхід дозволено з 3 спроби
+--- hint
+int спроба = 1;
+while (прочитаний рядок != пароль)
+{
+    вивести "Ні"
+    спроба стає більшою
+}
+вивести номер спроби
 --- sol
 int n = 1;
 while (Console.ReadLine() != "мураха")
@@ -60,13 +78,21 @@ Console.WriteLine($"Вхід дозволено з {n} спроби");
 Мураха
 мураха
 
-### koloniia | Колонія росте
+### koloniia | Growing Colony
 need: while
 У колонії 10 мурах, щодня їх стає вдвічі більше. Зчитай ціль `n` і виведи, за скільки днів мурах буде не менше ніж `n`.
 --- in
 100
 --- out
 4
+--- hint
+int мурахи = 10, дні = 0;
+while (мурах менше за ціль)
+{
+    подвоїти
+    додати день
+}
+вивести дні
 --- sol
 int n = int.Parse(Console.ReadLine());
 int ants = 10, days = 0;
@@ -85,7 +111,7 @@ Console.WriteLine(days);
 
 == for
 
-### vidlik | Зворотний відлік
+### vidlik | Countdown
 need: for
 Зчитай `n` і виведи числа від `n` до 1, кожне з нового рядка, а в кінці `Старт!`. Візьми `for`, що рахує назад.
 --- in
@@ -95,6 +121,10 @@ need: for
 2
 1
 Старт!
+--- hint
+for (int i = n; доки не дійшли до 1; i--)
+    вивести i
+вивести "Старт!"
 --- sol
 int n = int.Parse(Console.ReadLine());
 for (int i = n; i >= 1; i--) Console.WriteLine(i);
@@ -106,13 +136,18 @@ Console.WriteLine("Старт!");
 ===
 0
 
-### dosvid | Досвід за рівні
+### dosvid | Level XP
 need: for
 За рівень `k` дають `k * k` досвіду. Зчитай `n` і виведи, скільки досвіду дадуть разом за рівні від 1 до `n`.
 --- in
 3
 --- out
 14
+--- hint
+int сума = 0;
+for (int k = 1; k до n; k++)
+    додати до суми k * k
+вивести суму
 --- sol
 int n = int.Parse(Console.ReadLine());
 int sum = 0;
@@ -127,7 +162,7 @@ Console.WriteLine(sum);
 ===
 0
 
-### tablytsia | Таблиця множення
+### tablytsia | Times Table
 need: for
 Зчитай число `n` і виведи таблицю множення для нього від 1 до 10 точно в такому вигляді, як у прикладі.
 --- in
@@ -143,6 +178,9 @@ need: for
 7 x 8 = 56
 7 x 9 = 63
 7 x 10 = 70
+--- hint
+for (int i = 1; i до 10; i++)
+    Console.WriteLine($"{число} x {i} = {добуток}");
 --- sol
 int n = int.Parse(Console.ReadLine());
 for (int i = 1; i <= 10; i++) Console.WriteLine($"{n} x {i} = {n * i}");
@@ -155,7 +193,7 @@ for (int i = 1; i <= 10; i++) Console.WriteLine($"{n} x {i} = {n * i}");
 
 == do while
 
-### kub | Кидай, доки не 6
+### kub | Roll Until Six
 need: do
 Гравець кидає кубик, доки не випаде 6. Зчитуй кидки по одному через `do while` і виведи, скільки разів довелося кинути.
 Кинути треба щонайменше раз, тому тут зручний саме `do`.
@@ -165,6 +203,14 @@ need: do
 6
 --- out
 Кидків: 3
+--- hint
+int кидки = 0, випало;
+do
+{
+    випало = прочитати;
+    порахувати кидок
+} while (випало не 6);
+вивести кидки
 --- sol
 int count = 0, roll;
 do
@@ -182,7 +228,7 @@ Console.WriteLine($"Кидків: {count}");
 1
 6
 
-### tsyfry | Скільки цифр
+### tsyfry | Count Digits
 need: do
 Зчитай ціле невід'ємне число і порахуй, скільки в ньому цифр. Число дістань через `int.Parse` і рахуй діленням на 10, не через довжину рядка.
 Зверни увагу на 0: у ньому одна цифра.
@@ -191,6 +237,13 @@ ban: Length
 2026
 --- out
 4
+--- hint
+int цифри = 0;
+do
+{
+    порахувати одну цифру
+    відкинути останню: n /= 10
+} while (ще щось лишилося);
 --- sol
 int n = int.Parse(Console.ReadLine());
 int digits = 0;
@@ -207,13 +260,19 @@ Console.WriteLine(digits);
 
 == foreach
 
-### holosni | Голосні
+### holosni | Vowels
 need: foreach
 Зчитай слово малими літерами і порахуй у ньому голосні: а, е, є, и, і, ї, о, у, ю, я. Перебери рядок через `foreach`.
 --- in
 мурашник
 --- out
 3
+--- hint
+int n = 0;
+foreach (char c in слово)
+    if (рядок з усіх голосних містить c)   // "аеє...".Contains(c)
+        порахувати
+вивести n
 --- sol
 string word = Console.ReadLine();
 int n = 0;
@@ -229,13 +288,20 @@ Console.WriteLine(n);
 ===
 економія
 
-### rozriadka | Розрядка
+### rozriadka | Letter Spacing
 need: foreach
 Зчитай слово і виведи його так, щоб після кожної букви стояв дефіс, а після останньої ні.
 --- in
 лук
 --- out
 л-у-к
+--- hint
+string результат = "";
+foreach (char c in слово)
+{
+    if (результат уже не порожній) дописати дефіс
+    дописати літеру
+}
 --- sol
 string word = Console.ReadLine();
 string res = "";
@@ -252,13 +318,21 @@ Console.WriteLine(res);
 ===
 ооо
 
-### zdobych | Мішок здобичі
+### zdobych | Loot Bag
 need: foreach
 Кожна літера в рядку це предмет: `з` золото (10 монет), `с` срібло (5 монет), `м` мідь (1 монета), решта сміття. Зчитай рядок і виведи, скільки монет коштує весь мішок.
 --- in
 змхс
 --- out
 16
+--- hint
+int сума = 0;
+foreach (char c in рядок)
+{
+    if (c == 'з') додати 10
+    else if (срібло) ...
+    else if (мідь) ...
+}
 --- sol
 int sum = 0;
 foreach (char c in Console.ReadLine())
@@ -277,7 +351,7 @@ Console.WriteLine(sum);
 
 == Цикл у циклі
 
-### priamokutnyk | Стіна
+### priamokutnyk | The Wall
 need: for
 Зчитай ширину і висоту. Намалюй стіну із символів `#` двома вкладеними `for`.
 --- in
@@ -286,6 +360,13 @@ need: for
 --- out
 ####
 ####
+--- hint
+for (кожен рядок, їх висота)
+{
+    for (кожна клітинка, їх ширина)
+        Console.Write("#");
+    Console.WriteLine();
+}
 --- sol
 int w = int.Parse(Console.ReadLine());
 int h = int.Parse(Console.ReadLine());
@@ -304,7 +385,7 @@ for (int y = 0; y < h; y++)
 5
 1
 
-### kimnata | Порожня кімната
+### kimnata | Empty Room
 need: for
 Зчитай ширину і висоту (не менше 2). Намалюй кімнату: стіни `#`, усередині крапки.
 --- in
@@ -315,6 +396,16 @@ need: for
 #...#
 #...#
 #####
+--- hint
+for (y від 0 до висоти)
+{
+    for (x від 0 до ширини)
+    {
+        bool стіна = x перший || x останній || y перший || y останній;
+        Console.Write(стіна ? "#" : ".");
+    }
+    перейти на новий рядок
+}
 --- sol
 int w = int.Parse(Console.ReadLine());
 int h = int.Parse(Console.ReadLine());
@@ -337,7 +428,7 @@ for (int y = 0; y < h; y++)
 8
 3
 
-### horka | Мурашина гірка
+### horka | Ant Hill
 need: for
 Зчитай висоту `n` і намалюй гірку із зірочок: угорі одна, внизу `2n - 1`. Кінцеві пробіли не потрібні.
 --- in
@@ -346,6 +437,13 @@ need: for
   *
  ***
 *****
+--- hint
+for (int i = 1; i до n; i++)
+{
+    for (...) пробіл      // їх n - i
+    for (...) зірочка     // їх 2 * i - 1
+    новий рядок
+}
 --- sol
 int n = int.Parse(Console.ReadLine());
 for (int i = 1; i <= n; i++)
@@ -363,13 +461,24 @@ for (int i = 1; i <= n; i++)
 
 == break і continue
 
-### mina | Міна на шляху
+### mina | Mine Ahead
 need: break
 Мураха йде по стежці, описаній рядком: `.` вільно, `*` міна. Пройди рядок циклом і зупинись через `break` на першій міні. Виведи `Міна на кроці N` (кроки рахуй з 1) або `Дійшла`.
 --- in
 ...*..
 --- out
 Міна на кроці 4
+--- hint
+int міна = 0;                 // 0 означає «не було»
+for (int i = 0; i < довжина; i++)
+{
+    if (символ i це '*')
+    {
+        запам'ятати крок
+        break;
+    }
+}
+вивести залежно від того, чи була міна
 --- sol
 string path = Console.ReadLine();
 int mine = 0;
@@ -383,7 +492,7 @@ Console.WriteLine(mine > 0 ? $"Міна на кроці {mine}" : "Дійшла"
 ===
 ..*.*
 
-### propusk | Пропусти поранених
+### propusk | Skip the Wounded
 need: continue
 Зчитай `n`, а потім `n` чисел, здоров'я мурах. Порахуй суму здоров'я лише тих, у кого воно не менше 10. Слабших пропускай через `continue`.
 --- in
@@ -394,6 +503,13 @@ need: continue
 9
 --- out
 25
+--- hint
+for (n разів)
+{
+    прочитати здоров'я
+    if (менше 10) continue;
+    додати до суми
+}
 --- sol
 int n = int.Parse(Console.ReadLine());
 int sum = 0;
@@ -419,7 +535,7 @@ Console.WriteLine(sum);
 
 == Подумати
 
-### ravlyk | Равлик у колодязі
+### ravlyk | Snail in a Well
 tag: олімп
 ban: while, for, do
 Равлик на дні колодязя глибиною `h`. За день піднімається на `a`, за ніч сповзає на `b` (`a` > `b`). Коли вдень дістався краю, вже не сповзає.
@@ -430,6 +546,12 @@ ban: while, for, do
 2
 --- out
 8
+--- hint
+long, бо числа великі
+if (вистачає одного дня) відповідь 1
+останній день піднімає на a без сповзання
+решту шляху, h - a, він долає по (a - b) за добу
+// ділення з округленням угору: (що + на що - 1) / на що
 --- sol
 long h = long.Parse(Console.ReadLine());
 long a = long.Parse(Console.ReadLine());
@@ -458,7 +580,7 @@ Console.WriteLine(days);
 7
 3
 
-### biy | Проєкт: покроковий бій
+### biy | Project: Turn-Based Fight
 tag: проєкт
 need: while
 Збери бій до кінця. Зчитай чотири числа: здоров'я героя, урон героя, здоров'я ворога, урон ворога.
@@ -475,6 +597,15 @@ need: while
 Ворог б'є: герой 8
 Герой б'є: ворог 0
 Переміг герой
+--- hint
+while (true)
+{
+    удар героя: здоров'я ворога = Math.Max(0, ...)
+    вивести рядок
+    if (ворог упав) { вивести переможця; break; }
+    удар ворога так само
+    if (герой упав) { ...; break; }
+}
 --- sol
 int hero = int.Parse(Console.ReadLine());
 int heroHit = int.Parse(Console.ReadLine());

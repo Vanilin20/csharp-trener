@@ -2,13 +2,17 @@
 
 == Методи рядка
 
-### nik | Охайний нік
+### nik | Clean Nickname
 need: Trim, ToLower
 Гравець ввів нік із зайвими пробілами по краях і великими літерами. Прибери пробіли по краях, зроби всі літери малими, а пробіли всередині заміни на `_`.
 --- in
   Чорний Мурах 
 --- out
 чорний_мурах
+--- hint
+рядок.Trim()          // краї
+     .ToLower()       // малі літери
+     .Replace(що, на що)
 --- sol
 string s = Console.ReadLine();
 Console.WriteLine(s.Trim().ToLower().Replace(" ", "_"));
@@ -17,7 +21,7 @@ Console.WriteLine(s.Trim().ToLower().Replace(" ", "_"));
 ===
  Король Всіх Жуків
 
-### rozshyrennia | Розширення файлу
+### rozshyrennia | File Extension
 need: Substring
 Зчитай назву файлу і виведи його розширення без крапки (те, що після останньої крапки). Якщо крапки немає, виведи `без розширення`.
 Тут допоможуть `LastIndexOf` і `Substring`.
@@ -25,6 +29,12 @@ need: Substring
 save.backup.json
 --- out
 json
+--- hint
+int i = місце останньої крапки;     // LastIndexOf
+if (крапки немає)                    // i менше нуля
+    без розширення
+else
+    Substring від місця після крапки
 --- sol
 string s = Console.ReadLine();
 int i = s.LastIndexOf('.');
@@ -36,13 +46,18 @@ player.cs
 ===
 a.b.c.d
 
-### komanda | Команда чату
+### komanda | Chat Command
 need: StartsWith
 Зчитай рядок із чату. Якщо він починається з `/`, виведи `Команда: ` і назву команди без косої риски (до першого пробілу). Інакше виведи `Повідомлення: ` і весь текст.
 --- in
 /kick жук
 --- out
 Команда: kick
+--- hint
+if (рядок.StartsWith("/"))
+    відкинути перший символ, взяти слово до пробілу
+else
+    вивести весь текст
 --- sol
 string s = Console.ReadLine();
 if (s.StartsWith("/")) Console.WriteLine("Команда: " + s.Substring(1).Split(' ')[0]);
@@ -56,13 +71,19 @@ else Console.WriteLine("Повідомлення: " + s);
 
 == Split і Join
 
-### naidovshe | Найдовше слово
+### naidovshe | Longest Word
 need: Split
 Зчитай речення без розділових знаків. Виведи найдовше слово і його довжину через пробіл. Якщо таких кілька, бери перше.
 --- in
 мала мураха несе великий листок
 --- out
 великий 7
+--- hint
+string найкраще = "";
+foreach (string слово in рядок.Split(' '))
+    if (слово довше за найкраще)
+        запам'ятати його
+вивести слово і його Length
 --- sol
 string best = "";
 foreach (string w in Console.ReadLine().Split(' '))
@@ -75,13 +96,18 @@ Console.WriteLine($"{best} {best.Length}");
 ===
 три два оди сіль
 
-### initsialy | Ініціали
+### initsialy | Initials
 need: Split
 Зчитай прізвище, ім'я та по батькові через пробіл. Виведи прізвище й ініціали, як у прикладі.
 --- in
 Шевченко Тарас Григорович
 --- out
 Шевченко Т. Г.
+--- hint
+string[] p = рядок.Split(' ');
+p[0]       прізвище
+p[1][0]    перша літера імені
+p[2][0]    перша літера по батькові
 --- sol
 string[] p = Console.ReadLine().Split(' ');
 Console.WriteLine($"{p[0]} {p[1][0]}. {p[2][0]}.");
@@ -90,13 +116,19 @@ Console.WriteLine($"{p[0]} {p[1][0]}. {p[2][0]}.");
 ===
 Франко Іван Якович
 
-### csv | Рядок таблиці
+### csv | CSV Row
 need: Split, Join
 Рядок збереження виглядає як `ключ=значення;ключ=значення`. Виведи тільки значення через ` | `. Збери результат через `string.Join`.
 --- in
 name=Мурко;hp=30;level=4
 --- out
 Мурко | 30 | 4
+--- hint
+string[] пари = рядок.Split(';');
+новий масив такої самої довжини
+for (кожна пара)
+    частина після '='       // ще один Split
+string.Join(" | ", значення)
 --- sol
 string[] pairs = Console.ReadLine().Split(';');
 string[] values = new string[pairs.Length];
@@ -109,13 +141,22 @@ x=10;y=-5;z=0;w=так
 
 == StringBuilder
 
-### styskannia | Стиснення рядка
+### styskannia | String Compression
 need: StringBuilder
 Стисни рядок: кожну групу однакових літер заміни на літеру й кількість. Збирай відповідь у `StringBuilder` (`System.Text`).
 --- in
 аааббв
 --- out
 а3б2в1
+--- hint
+var sb = new StringBuilder();
+for (i від початку)
+{
+    int j = i;
+    while (символ j такий самий, як i) j++;
+    sb.Append(символ).Append(скільки їх);
+    i переходить на j
+}
 --- sol
 using System.Text;
 
@@ -136,7 +177,7 @@ Console.WriteLine(sb);
 ===
 жжжжжжжжжжжж
 
-### tsenzura | Цензура
+### tsenzura | Censor
 need: StringBuilder
 Перший рядок це текст, другий заборонене слово. Виведи текст, де кожна літера цього слова замінена на `*`. Заміни символи через індексатор `StringBuilder`: `sb[i] = '*'`.
 --- in
@@ -144,6 +185,11 @@ need: StringBuilder
 жук
 --- out
 *** вкрав їжу *** утік
+--- hint
+var sb = new StringBuilder(текст);
+for (i = місце слова; доки знайшли; i = наступне місце)   // IndexOf(слово, звідки)
+    for (кожна літера слова)
+        sb[місце] = '*';
 --- sol
 using System.Text;
 
@@ -162,7 +208,7 @@ Console.WriteLine(sb);
 
 == Символи
 
-### tsezar | Шифр Цезаря
+### tsezar | Caesar Cipher
 Зчитай слово латинськими малими літерами і зсув `k` (0..25). Зсунь кожну літеру на `k` вперед за абеткою; після `z` іде знову `a`.
 Літера це число: `(char)('a' + 1)` дає `b`.
 --- in
@@ -170,6 +216,13 @@ xyz
 3
 --- out
 abc
+--- hint
+foreach (char c in слово)
+{
+    номер літери = c - 'a'
+    зсунути на k, остача від 26
+    назад у літеру: (char)('a' + номер)
+}
 --- sol
 string s = Console.ReadLine();
 int k = int.Parse(Console.ReadLine());
@@ -186,13 +239,23 @@ hello
 zebra
 25
 
-### parol-syla | Надійний пароль
+### parol-syla | Strong Password
 need: IsDigit, IsUpper
 Пароль надійний, якщо в ньому щонайменше 8 символів, є цифра і є велика літера. Зчитай пароль. Виведи `надійний` або перелік того, чого бракує, через кому: `довжина`, `цифра`, `велика літера`, саме в такому порядку.
 --- in
 мурашник
 --- out
 цифра, велика літера
+--- hint
+bool цифра = false, велика = false;
+foreach (char c in пароль)
+{
+    if (char.IsDigit(c)) ...
+    if (char.IsUpper(c)) ...
+}
+if (закороткий) дописати "довжина"
+if (без цифри) дописати ...
+if (без великої) дописати ...
 --- sol
 string s = Console.ReadLine();
 bool digit = false, upper = false;
@@ -219,7 +282,7 @@ abcdefg1
 
 == Подумати
 
-### duzhky | Правильні дужки
+### duzhky | Valid Brackets
 tag: олімп
 У рядку лише дужки `()[]{}`. Він правильний, якщо кожна дужка закрита такою самою і в правильному порядку: `([]{})` так, `([)]` ні.
 Зчитай рядок і виведи `так` або `ні`.
@@ -227,6 +290,18 @@ tag: олімп
 ([]{})
 --- out
 так
+--- hint
+рядок або стек із дужок, які чекають на пару
+foreach (char c in рядок)
+{
+    if (c відкривальна)
+        покласти ту, що має її закрити
+    else if (чекаємо не на c)
+        помилка; break;
+    else
+        зняти останню
+}
+правильно, якщо помилки не було і ніхто не чекає
 --- sol
 string s = Console.ReadLine();
 string open = "";

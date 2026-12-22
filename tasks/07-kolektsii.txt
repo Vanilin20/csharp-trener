@@ -2,7 +2,7 @@
 
 == List
 
-### riukzak | Рюкзак
+### riukzak | Backpack
 need: List
 Читай команди, доки не прийде `кінець`: `+ річ` кладе річ у рюкзак, `- річ` забирає (якщо її немає, нічого не стається). У кінці виведи речі через кому або `порожньо`.
 --- in
@@ -13,6 +13,15 @@ need: List
 кінець
 --- out
 лук, зілля
+--- hint
+var рюкзак = new List<string>();
+while ((line = Console.ReadLine()) != "кінець")
+{
+    річ = рядок без перших двох символів
+    if (перший символ '+') Add
+    else Remove
+}
+вивести через string.Join або "порожньо"
 --- sol
 var bag = new List<string>();
 string line;
@@ -34,7 +43,7 @@ Console.WriteLine(bag.Count == 0 ? "порожньо" : string.Join(", ", bag));
 - меч
 кінець
 
-### bez-vorohiv | Прибрати переможених
+### bez-vorohiv | Remove the Defeated
 need: List
 У рядку здоров'я ворогів через пробіл, у наступному рядку урон по всіх. Відніми урон від кожного, прибери тих, у кого здоров'я 0 або менше, і виведи решту через пробіл. Якщо нікого не лишилося, виведи `Перемога`.
 Обережно: якщо видаляти зі списку під час `foreach`, програма впаде.
@@ -43,6 +52,14 @@ need: List
 5
 --- out
 5 20
+--- hint
+List<int> із чисел першого рядка
+for (int i = останній; i >= 0; i--)     // з кінця, щоб не збити номери
+{
+    відняти урон
+    if (помер) RemoveAt(i);
+}
+вивести решту або "Перемога"
 --- sol
 var hp = new List<int>();
 foreach (string s in Console.ReadLine().Split(' ')) hp.Add(int.Parse(s));
@@ -63,7 +80,7 @@ Console.WriteLine(hp.Count == 0 ? "Перемога" : string.Join(" ", hp));
 7
 0
 
-### rekordy | Таблиця рекордів
+### rekordy | High Scores
 need: List
 Зчитай `n`, потім `n` рядків `ім'я очки`. Виведи трьох найкращих за спаданням очок у форматі `1. Ім'я 300`. Якщо гравців менше трьох, виведи всіх. Очки в усіх різні.
 --- in
@@ -76,6 +93,15 @@ need: List
 1. Мурко 300
 2. Оса 150
 3. Соля 120
+--- hint
+два списки List: імена й очки
+for (кожен гравець)
+{
+    int місце = 0;
+    while (на цьому місці очок більше) місце++;
+    Insert(місце, ...) в обидва списки
+}
+вивести перші три, якщо стільки є
 --- sol
 int n = int.Parse(Console.ReadLine());
 var names = new List<string>();
@@ -107,7 +133,7 @@ for (int i = 0; i < Math.Min(3, n); i++) Console.WriteLine($"{i + 1}. {names[i]}
 
 == Dictionary
 
-### sklad | Склад ресурсів
+### sklad | Resource Storage
 need: Dictionary
 Зчитай `n`, потім `n` рядків `ресурс кількість`. Той самий ресурс може траплятися кілька разів. Виведи кожен ресурс і загальну кількість у тому порядку, в якому вони з'явилися вперше.
 --- in
@@ -120,6 +146,15 @@ need: Dictionary
 листя: 12
 зерно: 3
 вода: 1
+--- hint
+var склад = new Dictionary<string, int>();
+for (n разів)
+{
+    розбити рядок на ресурс і кількість
+    if (ресурсу ще немає) покласти 0
+    додати кількість
+}
+foreach (var пара in склад) вивести Key і Value
 --- sol
 var store = new Dictionary<string, int>();
 int n = int.Parse(Console.ReadLine());
@@ -141,7 +176,7 @@ foreach (var pair in store) Console.WriteLine($"{pair.Key}: {pair.Value}");
 б 1
 а 1
 
-### slovnyk | Перекладач
+### slovnyk | Translator
 need: Dictionary, TryGetValue
 Зчитай `n` пар `слово переклад`, потім речення. Заміни кожне слово, яке є у словнику, на переклад, інші залиш як є. Шукай через `TryGetValue`.
 --- in
@@ -151,6 +186,13 @@ need: Dictionary, TryGetValue
 мій кіт любить дім
 --- out
 мій cat любить house
+--- hint
+var словник = new Dictionary<string, string>();
+заповнити n парами
+string[] слова = речення.Split(' ');
+for (кожне слово)
+    if (словник.TryGetValue(слово, out string переклад))
+        замінити слово
 --- sol
 var dict = new Dictionary<string, string>();
 int n = int.Parse(Console.ReadLine());
@@ -172,13 +214,22 @@ Console.WriteLine(string.Join(" ", words));
 я I
 я я я
 
-### chastota | Найчастіша літера
+### chastota | Most Common Letter
 need: Dictionary
 Зчитай рядок і знайди літеру, що трапляється найчастіше (пробіли не рахуй). Виведи її та кількість через пробіл. Якщо таких кілька, виведи ту, що з'явилася раніше.
 --- in
 мала мураха
 --- out
 а 4
+--- hint
+var скільки = new Dictionary<char, int>();
+foreach (char c in рядок)
+{
+    if (пробіл) continue;
+    збільшити лічильник цієї літери
+}
+foreach (var p in скільки)
+    if (більше за найкращу) запам'ятати літеру й кількість
 --- sol
 var count = new Dictionary<char, int>();
 foreach (char c in Console.ReadLine())
@@ -201,13 +252,16 @@ Console.WriteLine($"{best} {max}");
 
 == HashSet
 
-### unikalni | Різні види
+### unikalni | Distinct Species
 need: HashSet
 Зчитай рядок із видами комах через пробіл. Виведи, скільки різних видів там є.
 --- in
 жук оса жук мураха оса жук
 --- out
 3
+--- hint
+var набір = new HashSet<string>(масив слів);
+вивести набір.Count
 --- sol
 var set = new HashSet<string>(Console.ReadLine().Split(' '));
 Console.WriteLine(set.Count);
@@ -216,7 +270,7 @@ Console.WriteLine(set.Count);
 ===
 а б в г а
 
-### spilni | Спільні друзі
+### spilni | Mutual Friends
 need: HashSet
 Два рядки: друзі першого гравця і друзі другого, через пробіл. Виведи спільних друзів через пробіл у тому порядку, як вони йдуть у першому рядку, або `немає`.
 --- in
@@ -224,6 +278,11 @@ need: HashSet
 Марко Соля Ігор
 --- out
 Соля Марко
+--- hint
+друзі другого у HashSet
+foreach (кожен друг першого)
+    if (набір.Contains(друг)) додати до відповіді
+вивести або "немає"
 --- sol
 string[] a = Console.ReadLine().Split(' ');
 var b = new HashSet<string>(Console.ReadLine().Split(' '));
@@ -239,7 +298,7 @@ Console.WriteLine(res.Count == 0 ? "немає" : string.Join(" ", res));
 
 == Queue і Stack
 
-### cherha | Черга на будівництво
+### cherha | Build Queue
 need: Queue
 Мурашник будує кімнати по черзі. Команди: `додати назва` ставить у кінець черги, `готово` завершує першу кімнату і виводить `Збудовано: назва` (якщо черга порожня, виводить `Нічого будувати`). Читай до `кінець`, після нього виведи `Залишилось: N`.
 --- in
@@ -250,6 +309,16 @@ need: Queue
 --- out
 Збудовано: склад
 Залишилось: 1
+--- hint
+var q = new Queue<string>();
+while (не "кінець")
+{
+    if (рядок "готово")
+        якщо черга не порожня: q.Dequeue(), інакше повідомлення
+    else
+        q.Enqueue(назва після пробілу);
+}
+вивести q.Count
 --- sol
 var q = new Queue<string>();
 string line;
@@ -271,7 +340,7 @@ Console.WriteLine($"Залишилось: {q.Count}");
 готово
 кінець
 
-### undo | Скасувати дію
+### undo | Undo
 need: Stack
 Редактор тексту: `+слово` дописує слово, `undo` скасовує останнє дописування (якщо нічого скасовувати, нічого не робить). Читай до `кінець`. Виведи текст, слова через пробіл, або `порожньо`.
 --- in
@@ -282,6 +351,14 @@ undo
 кінець
 --- out
 мала мураха
+--- hint
+var st = new Stack<string>();
+while (не "кінець")
+{
+    if (рядок "undo") зняти верхнє, якщо воно є    // Pop
+    else покласти слово                             // Push
+}
+стек віддає слова навпаки, тож перед виводом розвернути
 --- sol
 var st = new Stack<string>();
 string line;
@@ -309,13 +386,22 @@ undo
 undo
 кінець
 
-### polska | Польський запис
+### polska | Reverse Polish Notation
 need: Stack
 У зворотному польському записі знак стоїть після чисел: `3 4 + 2 *` це (3 + 4) * 2. Зчитай такий вираз (цілі числа і `+ - *` через пробіл) і порахуй його за допомогою стека.
 --- in
 3 4 + 2 *
 --- out
 14
+--- hint
+var st = new Stack<int>();
+foreach (string t in вираз.Split(' '))
+{
+    if (це число) { Push; continue; }
+    int b = st.Pop(), a = st.Pop();     // спершу друге число
+    Push(результат дії над a і b)
+}
+відповідь остання у стеку
 --- sol
 var st = new Stack<int>();
 foreach (string t in Console.ReadLine().Split(' '))
@@ -336,7 +422,7 @@ Console.WriteLine(st.Pop());
 
 == Подумати
 
-### labiryn | Найкоротший шлях
+### labiryn | Shortest Path
 tag: олімп
 need: Queue
 У першому рядку `h`, далі `h` рядків мапи: `#` стіна, `.` прохід, `S` мураха, `F` їжа. За крок можна перейти на сусідню клітинку вгору, вниз, вліво або вправо. Виведи найменшу кількість кроків від `S` до `F` або `-1`, якщо шляху немає.
@@ -349,6 +435,21 @@ S.#.
 ....
 --- out
 8
+--- hint
+прочитати мапу, знайти S
+масив відстаней: -1 скрізь, 0 для S
+var q = new Queue<(int x, int y)>();
+while (черга не порожня)
+{
+    взяти клітинку
+    if (це F) готово
+    for (4 напрямки)
+    {
+        if (за межами, стіна або вже були) continue;
+        відстань = попередня + 1
+        покласти в чергу
+    }
+}
 --- sol
 int h = int.Parse(Console.ReadLine());
 var map = new string[h];
@@ -397,7 +498,7 @@ S....
 .####
 ....F
 
-### krafting | Проєкт: крафт
+### krafting | Project: Crafting
 tag: проєкт
 need: Dictionary
 Перший рядок: що є в рюкзаку, у форматі `дерево:5 камінь:3`. Далі число `n` і `n` рецептів: `сокира = дерево:2 камінь:1`. Далі рядки з назвами, що гравець хоче зробити, до слова `кінець`.
@@ -418,6 +519,17 @@ need: Dictionary
 Бракує: камінь
 Зроблено: пліт
 Невідомий рецепт
+--- hint
+Dictionary<string, int> Read(string s)     // розбирає "дерево:5 камінь:3"
+рюкзак = Read(перший рядок)
+рецепти: Dictionary<string, Dictionary<string, int>>
+while (бажання не "кінець")
+{
+    if (рецепта немає) { ...; continue; }
+    foreach (ресурс рецепта) if (мало) запам'ятати, якого
+    if (чогось бракує) { ...; continue; }
+    відняти ресурси, додати річ
+}
 --- sol
 Dictionary<string, int> Read(string s)
 {

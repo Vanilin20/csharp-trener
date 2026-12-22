@@ -2,7 +2,7 @@
 
 == Файли
 
-### zapys | Щоденник
+### zapys | Journal
 need: File
 Зчитуй рядки до слова `кінець` і дописуй кожен у файл `log.txt` через `File.AppendAllText` (не забудь `\n`). Потім прочитай файл через `File.ReadAllLines` і виведи кількість рядків та останній рядок.
 Файли тут справжні, але живуть лише під час запуску. Перед роботою файл видали, якщо він є.
@@ -13,6 +13,12 @@ need: File
 --- out
 2
 день другий
+--- hint
+if (File.Exists(path)) File.Delete(path);
+while (рядок не "кінець")
+    File.AppendAllText(path, рядок + "\n");
+string[] усі = File.ReadAllLines(path);
+вивести кількість і останній
 --- sol
 const string path = "log.txt";
 if (File.Exists(path)) File.Delete(path);
@@ -31,7 +37,7 @@ Console.WriteLine(all[all.Length - 1]);
 4
 кінець
 
-### nemaye-failu | Файлу може не бути
+### nemaye-failu | Missing File
 need: File
 Напиши `static class Settings` з методами `Save(int volume)` і `int Load()`. Гучність лежить у файлі `settings.txt`. Якщо файлу немає або в ньому не число, `Load` повертає 50.
 --- main
@@ -49,6 +55,16 @@ Console.WriteLine(Settings.Load());
 static class Settings
 {
 
+}
+--- hint
+static class Settings
+{
+    public static void Save(int volume) { File.WriteAllText(...); }
+    public static int Load()
+    {
+        if (файлу немає) return 50;
+        return у файлі число ? число : 50;     // int.TryParse
+    }
 }
 --- sol
 static class Settings
@@ -69,13 +85,23 @@ static class Settings
 --- tests
 Settings.Save(0); Settings.Save(7); Console.WriteLine(Settings.Load());
 
-### using-stream | Потік і using
+### using-stream | Stream and using
 need: using, StreamWriter, StreamReader
 Зчитай `n`. Через `StreamWriter` запиши у файл числа від 1 до `n`, кожне з нового рядка. Потім через `StreamReader` прочитай їх рядок за рядком і виведи суму. Обидва потоки відкривай з `using`, інакше файл лишиться зайнятим.
 --- in
 4
 --- out
 10
+--- hint
+using (var w = new StreamWriter("файл"))
+{
+    for ... w.WriteLine(i);
+}
+using (var r = new StreamReader("файл"))
+{
+    string line;
+    while ((line = r.ReadLine()) != null) додати до суми
+}
 --- sol
 int n = int.Parse(Console.ReadLine());
 using (var w = new StreamWriter("nums.txt"))
@@ -98,7 +124,7 @@ Console.WriteLine(sum);
 
 == JSON
 
-### json-zapys | Збереження гри
+### json-zapys | Save Game
 need: JsonSerializer
 Клас `SaveData` з властивостями `Name`, `Level`, `Items` (`List<string>`). `static class SaveSystem` з методами `string ToJson(SaveData d)` і `SaveData FromJson(string json)` на `System.Text.Json`.
 --- main
@@ -122,6 +148,16 @@ static class SaveSystem
 {
 
 }
+--- hint
+using System.Text.Json;
+
+class SaveData { три властивості з get і set }
+
+static class SaveSystem
+{
+    public static string ToJson(SaveData d) => JsonSerializer.Serialize(...);
+    public static SaveData FromJson(string json) => JsonSerializer.Deserialize<...>(...);
+}
 --- sol
 using System.Text.Json;
 
@@ -140,7 +176,7 @@ static class SaveSystem
 --- tests
 var x = SaveSystem.FromJson("{\"Level\":9}"); Console.WriteLine(x.Level + " " + (x.Name == null));
 
-### json-chytaty | Биті збереження
+### json-chytaty | Broken Saves
 need: JsonSerializer, try
 Напиши `static class Loader` з методом `string Describe(string json)`. JSON описує героя: `{"name":"Оса","hp":12}` (назви полів малими літерами). Поверни `Оса, 12 HP`. Якщо JSON зіпсований, злови `JsonException` і поверни `Збереження пошкоджено`.
 Назви полів у класі та в JSON можна узгодити через `PropertyNameCaseInsensitive` або атрибут `JsonPropertyName`.
@@ -156,6 +192,19 @@ using System.Text.Json;
 static class Loader
 {
 
+}
+--- hint
+class Hero { Name, Hp }
+
+public static string Describe(string json)
+{
+    try
+    {
+        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        Hero h = JsonSerializer.Deserialize<Hero>(json, options);
+        return ...;
+    }
+    catch (JsonException) { return ...; }
 }
 --- sol
 using System.Text.Json;
@@ -187,7 +236,7 @@ Console.WriteLine(Loader.Describe("{\"hp\":0,\"name\":\"А\"}")); Console.WriteL
 
 == yield
 
-### yield-1 | Нескінченна послідовність
+### yield-1 | Infinite Sequence
 need: yield
 Напиши `static class Seq` з методом `IEnumerable<int> Powers()`, що без кінця видає степені двійки: 1, 2, 4, 8... Через `yield return`. Той, хто викликає, сам вирішує, коли зупинитися.
 --- main
@@ -202,6 +251,16 @@ foreach (int x in Seq.Powers())
 static class Seq
 {
 
+}
+--- hint
+public static IEnumerable<int> Powers()
+{
+    int x = 1;
+    while (true)
+    {
+        yield return x;
+        подвоїти
+    }
 }
 --- sol
 static class Seq
@@ -219,7 +278,7 @@ static class Seq
 --- tests
 Console.WriteLine(Seq.Powers().Skip(10).First() + " " + Seq.Powers().Take(4).Sum());
 
-### yield-2 | Пари сусідів
+### yield-2 | Neighbor Pairs
 need: yield, generic
 Напиши `static class Seq` з методом `IEnumerable<(T, T)> Pairs<T>(IEnumerable<T> items)`: пари сусідніх елементів. Для `1 2 3` це `(1, 2)` і `(2, 3)`. Пройди послідовність лише один раз.
 Корутини в Unity працюють на цьому самому `yield`.
@@ -234,6 +293,16 @@ Console.WriteLine(Seq.Pairs(new[] { "сам" }).Count());
 static class Seq
 {
 
+}
+--- hint
+public static IEnumerable<(T, T)> Pairs<T>(IEnumerable<T> items)
+{
+    попередній елемент; bool чи він уже є
+    foreach (T x in items)
+    {
+        if (попередній є) yield return (попередній, x);
+        запам'ятати x як попередній
+    }
 }
 --- sol
 static class Seq
@@ -255,7 +324,7 @@ IEnumerable<int> Once() { Console.Write("старт "); yield return 1; yield re
 
 == async і await
 
-### async-1 | Завантаження рівня
+### async-1 | Load Level
 need: async, await
 Напиши `static class Level` з методом `async Task<string> LoadAsync(string name)`: він виводить `Вантажу NAME`, чекає 50 мс через `Task.Delay` і повертає `NAME готовий`.
 --- main
@@ -268,6 +337,13 @@ Console.WriteLine(r);
 static class Level
 {
 
+}
+--- hint
+public static async Task<string> LoadAsync(string name)
+{
+    вивести
+    await Task.Delay(50);
+    return ...;
 }
 --- sol
 static class Level
@@ -282,7 +358,7 @@ static class Level
 --- tests
 var t = Level.LoadAsync("А"); Console.WriteLine(t.IsCompleted); Console.WriteLine(await t);
 
-### whenall | Усе разом
+### whenall | All Together
 need: await, WhenAll
 Напиши `static class Loader` з методом `async Task<int> TotalAsync(List<Func<Task<int>>> jobs)`. Він запускає всі завдання одночасно, чекає їх через `Task.WhenAll` і повертає суму результатів.
 Якщо чекати їх по одному, вийде в кілька разів довше, і перевірка це побачить.
@@ -296,6 +372,12 @@ Console.WriteLine(await Loader.TotalAsync(jobs));
 static class Loader
 {
 
+}
+--- hint
+public static async Task<int> TotalAsync(List<Func<Task<int>>> jobs)
+{
+    int[] результати = await Task.WhenAll(запустити кожну job);   // Select
+    return їхня сума;
 }
 --- sol
 static class Loader
@@ -311,7 +393,7 @@ int now = 0, most = 0; async Task<int> Job() { now++; most = Math.Max(most, now)
 ===
 Console.WriteLine(await Loader.TotalAsync(new List<Func<Task<int>>>()));
 
-### cancel | Скасувати політ
+### cancel | Cancel the Flight
 need: CancellationToken, await
 Напиши `static class Flight` з методом `async Task<string> FlyAsync(int steps, CancellationToken token)`. Кожен крок виводить номер і чекає 20 мс, передаючи `token` у `Task.Delay`. Якщо долетіли, повертає `долетіли`. Якщо скасовано, ловить `OperationCanceledException` і повертає `скасовано`.
 --- main
@@ -329,6 +411,20 @@ Console.WriteLine(await Flight.FlyAsync(5, c.Token));
 static class Flight
 {
 
+}
+--- hint
+public static async Task<string> FlyAsync(int steps, CancellationToken token)
+{
+    try
+    {
+        for (кожен крок)
+        {
+            вивести номер
+            await Task.Delay(20, token);
+        }
+        return "долетіли";
+    }
+    catch (OperationCanceledException) { return ...; }
 }
 --- sol
 static class Flight
@@ -355,7 +451,7 @@ Console.WriteLine(await Flight.FlyAsync(0, CancellationToken.None));
 
 == Подумати
 
-### retry | Уперте завантаження
+### retry | Stubborn Download
 tag: олімп
 need: async, generic, try
 Мережа ненадійна. Напиши `static class Net` з методом
@@ -382,6 +478,17 @@ Console.WriteLine(await Net.RetryAsync(Flaky, 5, 10));
 static class Net
 {
 
+}
+--- hint
+public static async Task<T> RetryAsync<T>(Func<Task<T>> job, int attempts, int delayMs)
+{
+    for (int i = 1; ; i++)
+    {
+        try { return await job(); }
+        catch when (спроби ще є) { вивести паузу }
+        await Task.Delay(...);
+        подвоїти паузу
+    }
 }
 --- sol
 static class Net

@@ -1,0 +1,68 @@
+== Вивід на екран
+`WriteLine` друкує текст і переходить на новий рядок. `Write` друкує й лишається в тому самому рядку. Текст беруть у подвійні лапки, а кожну команду закінчують крапкою з комою.
+--- code
+Console.WriteLine("Перший рядок");
+Console.Write("два ");
+Console.Write("слова ");
+Console.WriteLine("разом");
+
+== Змінні
+Змінна це коробка з назвою. Спершу пишуть тип, потім назву, потім значення.
+- `int` ціле число
+- `double` число з дробом, через крапку
+- `string` текст у подвійних лапках
+- `char` один символ в одинарних лапках
+- `bool` тільки `true` або `false`
+--- code
+int coins = 15;
+double weight = 0.5;
+string pet = "Рекс";
+char grade = 'A';
+bool open = true;
+
+coins = coins + 5;   // нове значення, тип уже не пишемо
+coins += 5;          // те саме коротше
+Console.WriteLine(coins);
+---
+Значення вставляють у текст двома способами: через `+` або через `$"..."`, де змінна стоїть у фігурних дужках.
+--- code
+string pet = "Рекс";
+int age = 3;
+Console.WriteLine("Пес: " + pet);
+Console.WriteLine($"{pet}, років: {age}");
+
+== Ввід і числа
+`Console.ReadLine()` читає один рядок, і це завжди текст. Щоб рахувати, текст перетворюють на число: `int.Parse` для цілого, `double.Parse` для дробового.
+--- in
+7
+2.5
+--- code
+int apples = int.Parse(Console.ReadLine());
+double price = double.Parse(Console.ReadLine());
+Console.WriteLine(apples * price);
+---
+`Parse` падає, якщо ввели не число. `TryParse` не падає: він каже, чи вийшло, а саме число кладе у змінну після `out`.
+--- in
+abc
+--- code
+string text = Console.ReadLine();
+bool ok = int.TryParse(text, out int number);
+Console.WriteLine(ok);      // чи це число
+Console.WriteLine(number);  // якщо ні, тут 0
+
+== Арифметика
+`+ - * /` і `%`, остача від ділення. Якщо обидва числа `int`, то `/` відкидає дробову частину. Щоб її зберегти, одне з чисел має бути дробовим.
+--- code
+Console.WriteLine(17 / 5);     // ціла частина
+Console.WriteLine(17 % 5);     // остача
+Console.WriteLine(17 / 5.0);   // з дробом
+Console.WriteLine((2 + 3) * 4);
+---
+Вигляд числа задають після двокрапки: `F2` це два знаки після крапки, `D2` щонайменше дві цифри.
+--- code
+double x = 3.14159;
+int m = 7;
+Console.WriteLine(x.ToString("F2"));
+Console.WriteLine($"{x:F1} і {m:D2}");
+Console.WriteLine(Math.Abs(-5));
+Console.WriteLine(Math.Min(4, 9));

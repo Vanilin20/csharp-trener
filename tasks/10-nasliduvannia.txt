@@ -2,7 +2,7 @@
 
 == virtual і override
 
-### zvuky | Хто як звучить
+### zvuky | Who Says What
 need: virtual, override
 Клас `Insect` з `virtual` методом `Sound()`, який повертає `...`. Класи `Bee` (`Бззз`) і `Cricket` (`Цвірк`) перевизначають його, а `Butterfly` успадковує як є.
 --- main
@@ -17,6 +17,17 @@ class Insect
 {
 
 }
+--- hint
+class Insect
+{
+    public virtual string Sound() => ...;
+}
+class Bee : Insect
+{
+    public override string Sound() => ...;
+}
+class Cricket : ...
+class Butterfly : Insect { }
 --- sol
 class Insect
 {
@@ -37,7 +48,7 @@ class Butterfly : Insect { }
 --- tests
 Console.WriteLine(new Insect().Sound() + ((Insect)new Bee()).Sound() + typeof(Butterfly).BaseType.Name);
 
-### base-konstr | Батьківський конструктор
+### base-konstr | Base Constructor
 need: base
 Клас `Unit` з конструктором `Unit(string name, int hp)` і властивостями `Name`, `Hp`. Клас `Soldier : Unit` з конструктором `Soldier(string name)`, який через `base` дає 50 здоров'я, і властивістю `Damage` = 10. Клас `Queen : Unit` без параметрів у конструкторі: ім'я `Цариця`, здоров'я 500.
 --- main
@@ -52,6 +63,21 @@ Console.WriteLine($"{q.Name} {q.Hp}");
 class Unit
 {
 
+}
+--- hint
+class Unit
+{
+    властивості Name і Hp
+    public Unit(string name, int hp) { ... }
+}
+class Soldier : Unit
+{
+    властивість Damage
+    public Soldier(string name) : base(name, ...) { }
+}
+class Queen : Unit
+{
+    public Queen() : base(..., ...) { }
 }
 --- sol
 class Unit
@@ -79,7 +105,7 @@ class Queen : Unit
 --- tests
 Unit u = new Soldier("А"); Console.WriteLine(u.Hp + " " + (u is Soldier) + " " + (u is Queen)); Console.WriteLine(new Unit("Б", 3).Hp);
 
-### base-metod | Броня поверх удару
+### base-metod | Armor over Damage
 need: override, base
 Клас `Enemy` з конструктором `Enemy(int hp)`, властивістю `Hp` і `virtual` методом `TakeDamage(int n)`, який знімає здоров'я не нижче 0. Клас `Armored : Enemy` з конструктором `Armored(int hp, int armor)`: він зменшує урон на броню (але не менше 0) і далі викликає батьківський метод через `base`.
 --- main
@@ -97,6 +123,19 @@ Console.WriteLine(b.Hp);
 class Enemy
 {
 
+}
+--- hint
+class Enemy
+{
+    public int Hp { get; private set; }
+    конструктор
+    public virtual void TakeDamage(int n) { ... }
+}
+class Armored : Enemy
+{
+    readonly int armor;
+    public Armored(int hp, int armor) : base(hp) { ... }
+    public override void TakeDamage(int n) { base.TakeDamage(менший урон); }
 }
 --- sol
 class Enemy
@@ -127,7 +166,7 @@ Enemy e = new Armored(1, 0); e.TakeDamage(100); Console.WriteLine(e.Hp); e = new
 
 == Абстрактні класи
 
-### figury | Фігури
+### figury | Shapes
 need: abstract
 Абстрактний клас `Shape` з абстрактним методом `Area()` (`double`) і звичайним методом `Info()`, який повертає `Площа: N` з двома знаками після крапки. Класи `Circle(double r)` і `Rect(double a, double b)`.
 --- main
@@ -141,6 +180,18 @@ abstract class Shape
 {
 
 }
+--- hint
+abstract class Shape
+{
+    public abstract double Area();
+    public string Info() => $"... {Area():F2}";
+}
+class Circle : Shape
+{
+    поле, конструктор
+    public override double Area() => ...;
+}
+class Rect : Shape { так само }
 --- sol
 abstract class Shape
 {
@@ -164,7 +215,7 @@ class Rect : Shape
 --- tests
 Console.WriteLine(typeof(Shape).IsAbstract + " " + new Rect(1, 1).Area() + " " + new Circle(0).Info());
 
-### zdibnosti | Здібності з перезарядкою
+### zdibnosti | Abilities with Cooldown
 need: abstract, protected
 Абстрактний клас `Ability` з конструктором `Ability(int cost)`. Метод `Use(int mana)` повертає ману після використання: якщо мани не вистачає, виводить `Мало мани` і повертає її без змін; якщо вистачає, викликає `protected abstract` метод `Cast()` і повертає залишок.
 Класи `Fireball` (ціна 30, виводить `Вогняна куля`) і `Blink` (ціна 10, виводить `Стрибок`).
@@ -184,6 +235,25 @@ abstract class Ability
 {
 
 }
+--- hint
+abstract class Ability
+{
+    readonly int cost;
+    protected Ability(int cost) { ... }
+    protected abstract void Cast();
+    public int Use(int mana)
+    {
+        if (мани мало) { вивести; return mana; }
+        Cast();
+        return залишок;
+    }
+}
+class Fireball : Ability
+{
+    public Fireball() : base(ціна) { }
+    protected override void Cast() { ... }
+}
+class Blink : ...
 --- sol
 abstract class Ability
 {
@@ -221,7 +291,7 @@ Ability a = new Blink(); Console.WriteLine(a.Use(10)); Console.WriteLine(a.Use(9
 
 == Інтерфейси
 
-### idamageable | Усе, що можна вдарити
+### idamageable | Everything Hittable
 need: interface
 Інтерфейс `IDamageable` з методом `void Hit(int damage)`. Його реалізують `Crate` (ящик ламається з першого удару, властивість `Broken`) і `Bug` (конструктор `Bug(int hp)`, властивість `Hp`). Напиши `static class Bomb` з методом `Explode(IEnumerable<IDamageable> targets, int damage)`, що б'є всіх.
 --- main
@@ -235,6 +305,19 @@ True 18
 interface IDamageable
 {
 
+}
+--- hint
+interface IDamageable { void Hit(int damage); }
+
+class Crate : IDamageable { public bool Broken ...; public void Hit(...) }
+class Bug : IDamageable { public int Hp ...; конструктор; public void Hit(...) }
+
+static class Bomb
+{
+    public static void Explode(IEnumerable<IDamageable> targets, int damage)
+    {
+        foreach (...) викликати Hit
+    }
 }
 --- sol
 interface IDamageable
@@ -265,7 +348,7 @@ static class Bomb
 --- tests
 Console.WriteLine(new Crate().Broken); var b = new Bug(10); Bomb.Explode(new List<IDamageable> { b, b }, 3); Console.WriteLine(b.Hp); Bomb.Explode(new List<IDamageable>(), 3);
 
-### dva-interfeisy | Уміє більше ніж одне
+### dva-interfeisy | More Than One Skill
 need: interface, is
 Інтерфейси `IMovable` (метод `string Move()`) і `IFlyable` (метод `string Fly()`). `Ant` уміє лише рухатися: `мураха повзе`. `Wasp` уміє обидва: `оса повзе`, `оса летить`. `static class Actor` з методом `Act(object o)`: якщо об'єкт літає, повертає `Fly()`, інакше якщо рухається, `Move()`, інакше `стоїть`.
 --- main
@@ -276,6 +359,21 @@ Console.WriteLine(Actor.Act("камінь"));
 мураха повзе
 оса летить
 стоїть
+--- hint
+interface IMovable { ... }
+interface IFlyable { ... }
+class Ant : IMovable { ... }
+class Wasp : IMovable, IFlyable { ... }
+
+static class Actor
+{
+    public static string Act(object o)
+    {
+        if (o is IFlyable f) return ...;
+        if (o is IMovable m) return ...;
+        return "стоїть";
+    }
+}
 --- sol
 interface IMovable { string Move(); }
 interface IFlyable { string Fly(); }
@@ -303,7 +401,7 @@ static class Actor
 --- tests
 Console.WriteLine(new Wasp().Move() + " " + (new Ant() is IFlyable) + " " + Actor.Act(null));
 
-### icomparable | Сортуй моїх гравців
+### icomparable | Sort My Players
 need: IComparable
 Клас `Player` з конструктором `Player(string name, int score)` реалізує `IComparable<Player>`: більші очки йдуть раніше, а за однакових очок за абеткою імен (`string.Compare` або `CompareTo`). Тоді звичайний `List.Sort()` запрацює сам. `ToString()` повертає `ім'я очки`.
 --- main
@@ -316,6 +414,18 @@ Console.WriteLine(string.Join(", ", list));
 class Player
 {
 
+}
+--- hint
+class Player : IComparable<Player>
+{
+    поля, конструктор
+    public int CompareTo(Player other)
+    {
+        порівняти очки, більші раніше
+        if (очки різні) return це порівняння;
+        return порівняння імен;
+    }
+    public override string ToString() => ...;
 }
 --- sol
 class Player : IComparable<Player>
@@ -342,7 +452,7 @@ var a = new[] { new Player("А", -1), new Player("Б", 0), new Player("В", 7) }
 
 == Подумати
 
-### vyrazy | Дерево виразу
+### vyrazy | Expression Tree
 tag: олімп
 need: abstract, рекурсія
 Напиши класи, з яких можна скласти арифметичний вираз: абстрактний `Expr` з методами `int Eval()` та `ToString()`, і нащадки `Num(int value)`, `Add(Expr a, Expr b)`, `Mul(Expr a, Expr b)`.
@@ -359,6 +469,20 @@ Console.WriteLine($"{e} = {e.Eval()}");
 abstract class Expr
 {
 
+}
+--- hint
+abstract class Expr { public abstract int Eval(); }
+
+class Num : Expr { число; Eval повертає його; ToString теж }
+class Add : Expr
+{
+    readonly Expr a, b;
+    Eval: a.Eval() + b.Eval()
+}
+class Mul : Expr
+{
+    Eval: добуток
+    ToString: якщо частина is Add, взяти її в дужки
 }
 --- sol
 abstract class Expr
@@ -395,7 +519,7 @@ Expr N(int n) => new Num(n); Expr e = new Mul(new Mul(N(1), new Add(N(2), new Ad
 ===
 Expr e = new Num(1); for (int i = 0; i < 5; i++) e = i % 2 == 0 ? new Add(e, e) : new Mul(e, new Num(2)); Console.WriteLine($"{e} = {e.Eval()}");
 
-### oborona | Проєкт: оборона мурашника
+### oborona | Project: Anthill Defense
 tag: проєкт
 need: abstract, List
 Збери невелику гру з класів. Абстрактний `Tower` має конструктор `Tower(int range)`, метод `bool CanReach(int distance)` і абстрактний `void Shoot(List<Enemy> enemies)`. Клас `Enemy` має конструктор `Enemy(int distance, int hp)`, властивості `Distance`, `Hp` і `IsAlive`.
@@ -432,6 +556,22 @@ abstract class Tower
 class Game
 {
 
+}
+--- hint
+class Enemy { Distance, Hp, IsAlive, конструктор }
+abstract class Tower
+{
+    protected Tower(int range) ...
+    public bool CanReach(int distance) => ...;
+    public abstract void Shoot(List<Enemy> enemies);
+}
+class Sniper : Tower { Shoot: знайти найближчого живого, вдарити }
+class Cannon : Tower { Shoot: foreach, вдарити всіх досяжних }
+class Game
+{
+    List<Tower>, List<Enemy>, два методи Add
+    Turn: усі вежі стріляють, потім живі підходять
+    Status: пройти ворогів і вибрати одне з трьох
 }
 --- sol
 class Enemy

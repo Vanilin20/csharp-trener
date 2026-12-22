@@ -1,0 +1,49 @@
+== Where і Select
+LINQ обробляє список ланцюжком. `Where` лишає ті, для яких правда. `Select` перетворює кожен елемент. `Distinct` прибирає повтори. Щоб отримати справжній список, додають `ToList()` або `ToArray()`.
+--- code
+int[] a = { 5, 12, 5, 30 };
+var big = a.Where(x => x > 10);
+Console.WriteLine(string.Join(" ", big));
+
+var text = a.Distinct().Select(x => $"<{x}>");
+Console.WriteLine(string.Join(" ", text));
+
+var numbered = a.Select((x, i) => i * x);   // елемент і його номер
+Console.WriteLine(string.Join(" ", numbered));
+
+== Порядок і пошук
+`OrderBy` сортує за тим, що поверне лямбда, `ThenBy` додає друге правило для рівних. `First` бере перший, `Any` питає, чи є хоч один. `Skip` пропускає, `Take` бере стільки.
+--- code
+string[] w = { "сова", "кіт", "лис", "ведмідь" };
+Console.WriteLine(string.Join(" ", w.OrderBy(x => x.Length).ThenBy(x => x)));
+Console.WriteLine(w.OrderByDescending(x => x.Length).First());
+Console.WriteLine(w.Any(x => x.StartsWith("л")));
+Console.WriteLine(string.Join(" ", w.Skip(1).Take(2)));
+---
+`First` падає на порожньому списку, тож спершу питають `Any` або беруть `FirstOrDefault`.
+
+== Підсумки і групи
+`Sum`, `Average`, `Max`, `Min`, `Count` дають одне число. `GroupBy` складає елементи в купки: у кожної є `Key`, а сама вона список.
+--- code
+int[] a = { 4, 6, 8 };
+Console.WriteLine($"{a.Sum()} {a.Average()} {a.Max()} {a.Count(x => x > 5)}");
+
+string[] w = { "кіт", "лис", "сова" };
+foreach (var g in w.GroupBy(x => x.Length))
+    Console.WriteLine($"{g.Key}: {string.Join(", ", g)}");
+
+var size = w.ToDictionary(x => x, x => x.Length);   // ключ, значення
+Console.WriteLine(size["сова"]);
+
+== З'єднати дані
+`SelectMany` висипає списки зі списку в один. `Join` поєднує два списки за спільним ключем: другий список, ключ першого, ключ другого, що зробити з парою.
+--- code
+var boxes = new[] { new[] { 1, 2 }, new[] { 3 } };
+Console.WriteLine(string.Join(" ", boxes.SelectMany(b => b)));
+
+var people = new[] { (Id: 1, Name: "Ада"), (Id: 2, Name: "Лін") };
+var pets = new[] { (Owner: 2, Pet: "кіт") };
+var pairs = pets.Join(people, p => p.Owner, h => h.Id, (p, h) => $"{h.Name} має: {p.Pet}");
+Console.WriteLine(pairs.First());
+
+Console.WriteLine(string.Join(" ", Enumerable.Range(5, 3)));   // 3 числа від 5

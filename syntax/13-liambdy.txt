@@ -1,0 +1,58 @@
+== Action і Func
+Змінна, у якій лежить дія. `Action<int>` приймає `int` і нічого не повертає. `Func<int, bool>` приймає `int`, повертає `bool`: останній тип завжди результат. Викликають дужками, як метод.
+--- code
+Action<string> say = text => Console.WriteLine(text);
+say("привіт");
+
+Func<int, int, int> area = (w, h) => w * h;
+Console.WriteLine(area(3, 4));
+
+Twice(() => Console.WriteLine("стук"));
+
+void Twice(Action action)     // дію можна передати в метод
+{
+    action();
+    action();
+}
+---
+Дії можна тримати навіть у словнику.
+--- code
+var math = new Dictionary<string, Func<double, double>>
+{
+    ["половина"] = x => x / 2,
+    ["квадрат"] = x => x * x,
+};
+Console.WriteLine(math["квадрат"](5));
+
+== Лямбди
+Метод без назви: ліворуч від `=>` параметри, праворуч результат. Кілька команд беруть у фігурні дужки з `return`. Лямбда пам'ятає змінні, біля яких її створили.
+--- code
+var list = new List<int> { 3, 10, 7 };
+list.Sort((a, b) => b.CompareTo(a));      // від більшого до меншого
+Console.WriteLine(string.Join(" ", list));
+
+int calls = 0;
+Func<int, string> size = n =>
+{
+    calls++;                              // змінна ззовні
+    return n > 5 ? "велике" : "мале";
+};
+Console.WriteLine(size(9));
+Console.WriteLine(calls);
+
+== Події
+Об'єкт каже «сталося», а хто хоче, той слухає. `event` оголошують у класі, викликають через `?.Invoke`, щоб не впасти без слухачів. `+=` підписує, `-=` відписує.
+--- code
+var bell = new Bell();
+bell.Rang += Hear;
+bell.Press();
+bell.Rang -= Hear;
+bell.Press();                             // уже ніхто не слухає
+
+void Hear(string who) => Console.WriteLine("дзвонить " + who);
+
+class Bell
+{
+    public event Action<string> Rang;
+    public void Press() { Rang?.Invoke("сусід"); }
+}

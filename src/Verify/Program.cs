@@ -26,7 +26,7 @@ foreach (var file in Directory.GetFiles(dir, "*.txt").OrderBy(f => f, StringComp
         if (!ids.Add(t.Id)) Bad("такий id уже є");
         if (string.IsNullOrWhiteSpace(t.Sol)) { Bad("немає розв'язку"); continue; }
         var r = await Engine.Run(new Request { Code = t.Sol, Unity = t.Unity, Need = t.Need, Ban = t.Ban, Tests = t.Tests.Select(x => new Test { In = x.In, Main = x.Main }).ToArray() });
-        foreach (var p in r.Problems) Bad($"рядок {p.Line}: {p.Text} [{p.Id} {p.Raw}]");
+        foreach (var p in r.Problems) Bad($"рядок {p.Line}: {p.Text} [{p.Id}]");
         foreach (var x in r.Tests.Where(x => x.Error != null)) Bad("тест падає: " + x.Error + "\n" + (x.In ?? x.Main) + "\n" + x.Got);
         if (r.Tests.Count != t.Tests.Length || r.Problems.Count > 0 || r.Tests.Any(x => x.Error != null)) continue;
         if (Engine.Norm(r.Tests[0].Got) != Engine.Norm(t.Tests[0].Out)) { Bad($"приклад в умові не збігається з розв'язком\n-- в умові:\n{t.Tests[0].Out}\n-- насправді:\n{r.Tests[0].Got}"); continue; }
@@ -41,8 +41,24 @@ foreach (var file in Directory.GetFiles(dir, "*.txt").OrderBy(f => f, StringComp
             var s = await Engine.Run(new Request { Code = t.Start, Unity = t.Unity, Need = t.Need, Ban = t.Ban, Tests = t.Tests });
             if (s.Status == "ok") Bad("заготовка вже проходить усі тести");
         }
+        if (string.IsNullOrWhiteSpace(t.Hint)) Bad("немає підказки --- hint");
+        else if ((await Engine.Run(new Request { Code = t.Hint, Unity = t.Unity, Tests = t.Tests })).Status is "ok" or "rules") Bad("підказка сама є розв'язком: лиши тільки структуру");
         if (t.From != null && !ids.Contains(t.From)) Bad("from вказує на задачу, якої немає вище: " + t.From);
     }
+    // Синтаксис блоку: кожен приклад має компілюватися й працювати, вивід береться зі справжнього запуску.
+    var page = Path.Combine(dir, "..", "syntax", Path.GetFileName(file));
+    if (!File.Exists(page)) { bad++; say.WriteLine($"ПОГАНО немає сторінки syntax/{Path.GetFileName(file)}"); continue; }
+    try { b.Syntax = Parser.Syntax(page); } catch (Exception e) { bad++; say.WriteLine($"ПОГАНО syntax/{Path.GetFileName(file)}: {e.Message}"); continue; }
+    foreach (var x in b.Topics.Where(x => x.Title != "Подумати" && b.Syntax.All(p => p.Title != x.Title))) { bad++; say.WriteLine($"ПОГАНО syntax/{Path.GetFileName(file)}: немає теми «{x.Title}»"); }
+    foreach (var p in b.Syntax)
+        foreach (var c in p.Parts.Where(c => c.Code != null))
+        {
+            bool unity = c.Code.Contains("using UnityEngine");
+            var r = await Engine.Run(new Request { Code = c.Code, Unity = unity, Tests = [unity ? new Test { Main = "" } : new Test { In = c.In ?? "" }] });
+            foreach (var q in r.Problems) { bad++; say.WriteLine($"ПОГАНО syntax/{b.Id} «{p.Title}», рядок {q.Line}: {q.Text}"); }
+            if (r.Tests.FirstOrDefault()?.Error is string err) { bad++; say.WriteLine($"ПОГАНО syntax/{b.Id} «{p.Title}»: {err}"); }
+            if (!unity) c.Out = Engine.Norm(r.Tests.FirstOrDefault()?.Got);
+        }
 }
 say.WriteLine($"Задач: {total}, блоків: {blocks.Count}, проблем: {bad}");
 foreach (var b in blocks) say.WriteLine($"  {b.Id,-14} {b.Topics.Sum(t => t.Tasks.Count),3}  {b.Title}");
@@ -55,13 +71,15 @@ static class StdOut
     [System.Runtime.InteropServices.DllImport("kernel32", EntryPoint = "GetStdHandle")] static extern IntPtr Get(int n);
     public static IntPtr Handle() => OperatingSystem.IsWindows() ? Get(-11) : (IntPtr)1;
 }
-class Block { public string Id { get; set; } public string Title { get; set; } public List<Topic> Topics { get; set; } = []; }
+class Block { public string Id { get; set; } public string Title { get; set; } public List<Topic> Topics { get; set; } = []; public List<Page> Syntax { get; set; } = []; }
+class Page { public string Title { get; set; } public List<Part> Parts { get; set; } = []; }
+class Part { public string Text { get; set; } public string Code { get; set; } public string In { get; set; } public string Out { get; set; } }
 class Topic { public string Title { get; set; } public List<TaskItem> Tasks { get; set; } = []; }
 class TaskItem
 {
     public string Id { get; set; } public string Title { get; set; } public string Tag { get; set; } public string From { get; set; }
     public bool Unity { get; set; } public string[] Need { get; set; } = []; public string[] Ban { get; set; } = [];
-    public string Text { get; set; } public string Start { get; set; } public string Sol { get; set; } public Test[] Tests { get; set; } = [];
+    public string Text { get; set; } public string Start { get; set; } public string Hint { get; set; } [System.Text.Json.Serialization.JsonIgnore] public string Sol { get; set; } public Test[] Tests { get; set; } = [];
 }
 
 static class Parser
@@ -74,7 +92,7 @@ static class Parser
         {
             if (t == null) return;
             string P(string k) => parts.TryGetValue(k, out var s) ? s.ToString().Trim('\n', '\r') : null;
-            t.Text = P("text"); t.Start = P("start"); t.Sol = P("sol");
+            t.Text = P("text"); t.Start = P("start"); t.Hint = P("hint"); t.Sol = P("sol");
             bool main = parts.ContainsKey("main");
             var list = new List<Test> { main ? new Test { Main = P("main"), Out = P("out") } : new Test { In = P("in") ?? "", Out = P("out") } };
             if (P("out") == null) throw new Exception(t.Id + ": немає --- out");
@@ -89,7 +107,7 @@ static class Parser
             if (line.StartsWith("== ")) { Close(); b.Topics.Add(topic = new Topic { Title = line[3..].Trim() }); continue; }
             if (line.StartsWith("# ") && t == null) { b.Title = line[2..].Trim(); continue; }
             if (t == null) { if (line != "") throw new Exception($"незрозумілий рядок {no}: {line}"); continue; }
-            if (line.StartsWith("--- ")) { part = line[4..].Trim(); if (part is not ("in" or "out" or "main" or "start" or "sol" or "tests")) throw new Exception($"невідома частина {part}, рядок {no}"); parts[part] = new(); continue; }
+            if (line.StartsWith("--- ")) { part = line[4..].Trim(); if (part is not ("in" or "out" or "main" or "start" or "hint" or "sol" or "tests")) throw new Exception($"невідома частина {part}, рядок {no}"); parts[part] = new(); continue; }
             if (part == "text" && parts["text"].Length == 0)
             {
                 string[] L(string s) => s.Split(',').Select(x => x.Trim()).Where(x => x != "").ToArray();
@@ -102,6 +120,27 @@ static class Parser
             parts[part].Append(line).Append('\n');
         }
         Close(); return b;
+    }
+
+    /// Сторінка синтаксису: «== тема», текст, «--- in» (не обов'язково), «--- code», а «---» повертає до тексту.
+    public static List<Page> Syntax(string file)
+    {
+        var pages = new List<Page>(); Page page = null; string kind = "text", stdin = null; var sb = new StringBuilder(); int no = 0;
+        void Close()
+        {
+            var s = sb.ToString().Trim('\n'); sb.Clear(); if (s == "" || page == null) return;
+            if (kind == "in") stdin = s; else if (kind == "code") { page.Parts.Add(new Part { Code = s, In = stdin }); stdin = null; } else page.Parts.Add(new Part { Text = s });
+        }
+        foreach (var raw in File.ReadAllLines(file))
+        {
+            no++; var line = raw.TrimEnd();
+            if (line.StartsWith("== ")) { Close(); kind = "text"; pages.Add(page = new Page { Title = line[3..].Trim() }); }
+            else if (line == "---") { Close(); kind = "text"; }
+            else if (line.StartsWith("--- ")) { Close(); kind = line[4..].Trim(); if (kind is not ("in" or "code")) throw new Exception($"невідома частина {kind}, рядок {no}"); }
+            else if (page == null && line != "") throw new Exception("текст без теми, рядок " + no);
+            else sb.Append(line).Append('\n');
+        }
+        Close(); return pages;
     }
 }
 
@@ -117,10 +156,10 @@ static class SelfTest
             say.WriteLine((good ? "ок      " : "ПОГАНО  ") + name + (good ? "" : "\n" + JsonSerializer.Serialize(r, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })));
         }
         bool Err(Response r, string s) => r.Tests.LastOrDefault()?.Error?.Contains(s) == true;
-        await Check("нескінченний while", "while(true){}", r => Err(r, "надто довго"));
-        await Check("нескінченний цикл із catch", "while(true){ try { throw new Exception(); } catch { } }", r => Err(r, "надто довго"));
-        await Check("нескінченна рекурсія", "void F(){ F(); }\nF();", r => Err(r, "сам себе"));
-        await Check("потік виводу", "while(true) Console.WriteLine(new string('x',1000));", r => Err(r, "забагато"));
+        await Check("нескінченний while", "while(true){}", r => Err(r, "Time limit"));
+        await Check("нескінченний цикл із catch", "while(true){ try { throw new Exception(); } catch { } }", r => Err(r, "Time limit"));
+        await Check("нескінченна рекурсія", "void F(){ F(); }\nF();", r => Err(r, "Stack overflow"));
+        await Check("потік виводу", "while(true) Console.WriteLine(new string('x',1000));", r => Err(r, "Output limit"));
         await Check("зайві пробіли в кінці не заважають", "Console.Write(\"1 2 \\n\\n\");", r => r.Status == "ok", expect: "1 2");
         await Check("інший вивід це помилка", "Console.Write(\"1  2\");", r => r.Status == "fail", expect: "1 2");
         await Check("ReadLine після кінця дає null", "Console.ReadLine(); Console.WriteLine(Console.ReadLine() == null);", r => r.Status == "ok", stdin: "a", expect: "True");
@@ -129,15 +168,34 @@ static class SelfTest
         await Check("using System вручну", "using System;\nnamespace A { class P { static void Main() { Console.WriteLine(2.5); } } }", r => r.Status == "ok", expect: "2.5");
         await Check("немає потрібної конструкції", "for(;;) break; Console.WriteLine(1);", r => r.Status == "rules", expect: "1", need: ["while"]);
         await Check("клас із власним кодом і тестом", "Console.WriteLine(new A().X);\nclass A { public int X = 5; }", r => r.Status == "ok", main: "Console.WriteLine(new A().X + 1);", expect: "6");
-        await Check("немає класу з умови", "class B { }", r => r.Status == "compile" && r.Problems[0].Text.Contains("«A»"), main: "new A();");
+        await Check("немає класу з умови", "class B { }", r => r.Status == "compile" && r.Problems[0].Text.Contains("'A'"), main: "new A();");
         await Check("порожній код", "", r => r.Status == "compile");
         await Check("номер рядка", "int a = 1;\n\nstring s = a;", r => r.Problems[0].Line == 3);
-        await Check("виняток із async", "await Task.Delay(1); int[] a = new int[1]; int i = 5; a[i] = 1;", r => Err(r, "межі масиву"));
+        await Check("виняток із async", "await Task.Delay(1); int[] a = new int[1]; int i = 5; a[i] = 1;", r => Err(r, "IndexOutOfRangeException"));
         await Check("Unity без using", "public class A : MonoBehaviour { }", r => r.Status == "compile", unity: true, main: "");
         await Check("Unity: корутина, клавіша, знищення", "using UnityEngine; using System.Collections;\npublic class A : MonoBehaviour { IEnumerator Start(){ yield return new WaitForSeconds(0.5f); Debug.Log(Time.time.ToString(\"F1\")); } void Update(){ if(Input.GetKeyDown(KeyCode.Space)) Destroy(gameObject); } }",
             r => r.Status == "ok", unity: true, main: "var g = Sim.Make(\"a\"); g.AddComponent<A>(); Sim.Step(8); Sim.Press(KeyCode.Space); Console.WriteLine(g == null);", expect: "0.6\nTrue");
         await Check("Unity: поворот", "using UnityEngine;\npublic class A : MonoBehaviour { void Update(){ transform.Rotate(0, 90 * Time.deltaTime, 0); } }",
             r => r.Status == "ok", unity: true, main: "var g = Sim.Make(\"a\"); g.AddComponent<A>(); Sim.Seconds(1); Console.WriteLine(g.transform.eulerAngles); Console.WriteLine(g.transform.forward);", expect: "(0.00, 90.00, 0.00)\n(1.00, 0.00, 0.00)");
+        void Is(string name, bool good, object got) { if (!good) bad++; say.WriteLine((good ? "ок      " : "ПОГАНО  ") + name + (good ? "" : "\n" + JsonSerializer.Serialize(got, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))); }
+        Response C(string code, bool unity = false) => Engine.Check(new Request { Code = code, Unity = unity });
+        Hints H(string code, bool unity = false) => Engine.Complete(new Ask { Code = code.Replace("|", ""), Pos = code.IndexOf('|'), Unity = unity });
+        bool Has(Hints h, params string[] n) => n.All(x => h.List.Any(y => y.Label == x));
+        var e = C("Console.WriteLine(5)\nint x = 5;"); Is("підкреслення: бракує крапки з комою", e.Problems.Count == 1 && e.Problems[0] is { Text: "CS1002: ; expected", Line: 1, Col: 21 }, e);
+        e = C("while (true)\n{\n    int a = 1; string s = a;\n}"); Is("підкреслення: точне місце всередині циклу", e.Problems.Count == 1 && e.Problems[0] is { Id: "CS0029", Line: 3, Col: 27, EndCol: 28 }, e);
+        e = await Engine.Run(new Request { Code = "while (true)\n{\n    int a = 1; string s = a;\n}", Tests = [new Test { In = "" }] }); Is("запуск показує те саме місце", e.Problems.Count == 1 && e.Problems[0] is { Line: 3, Col: 27 }, e);
+        Is("правильний код без підкреслень", C("Console.WriteLine(1);").Status == "ok" && C("class A { }").Status == "ok" && C("").Status == "ok" && C("using UnityEngine;\npublic class A : MonoBehaviour { }", true).Status == "ok", null);
+        var h = H("Console.Wr|"); Is("підказка після крапки", h.From == 8 && Has(h, "Write", "WriteLine") && h.List.Count == 2, h);
+        h = H("Console.|"); Is("підказка одразу після крапки", Has(h, "ReadLine") && h.List.All(x => !x.Label.StartsWith('_')), h);
+        h = H("Console.|\nint a = 1;"); Is("підказка, коли далі ще є код", Has(h, "ReadLine"), h);
+        h = H("string s = \"\"; s.|"); Is("підказка для змінної", Has(h, "Length", "Split", "Trim", "Where") && !Has(h, "IsNullOrEmpty"), h);
+        h = H("string s = \"\"; s?.Le|"); Is("підказка після ?.", Has(h, "Length"), h);
+        h = H("int health = 1; if (hea|"); Is("підказка своєї змінної", h.List[0] is { Label: "health", Kind: "variable", Detail: "int" }, h);
+        h = H("whi|"); Is("підказка слова мови", h.List[0].Label == "while", h);
+        h = H("var a = new List<int>(); a.OrderBy(x => x.|)"); Is("підказка в лямбді", Has(h, "CompareTo"), h);
+        Is("у тексті, коментарі й новій назві підказок немає", H("Console.WriteLine(\"wh|\");").List.Count == 0 && H("// wh|").List.Count == 0 && H("int whi| = 1;").List.Count == 0 && H("Console.WriteLine(\"wh|").List.Count == 0 && H("var s = $\"wh|\";").List.Count == 0, H("int whi| = 1;"));
+        h = H("int hp = 1; var s = $\"{h|}\";"); Is("підказка в дужках рядка", Has(h, "hp"), h);
+        h = H("using UnityEngine;\npublic class A : MonoBehaviour { void Update() { transform.po| } }", true); Is("підказка для Unity", Has(h, "position"), h);
         say.WriteLine(bad == 0 ? "Рушій у порядку" : "Проблем: " + bad);
         return bad == 0 ? 0 : 1;
     }

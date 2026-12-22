@@ -1,0 +1,66 @@
+== virtual і override
+Після двокрапки стоїть батьківський клас: нащадок отримує все, що є в батька. `virtual` дозволяє змінити метод, `override` змінює. `base` звертається до батька.
+--- code
+Vehicle v = new Truck("MAN");
+Console.WriteLine(v.Info());
+
+class Vehicle
+{
+    protected string name;                   // видно нащадкам
+    public Vehicle(string name) { this.name = name; }
+    public virtual string Info() => "їде " + name;
+}
+class Truck : Vehicle
+{
+    public Truck(string name) : base(name) { }          // конструктор батька
+    public override string Info() => base.Info() + " з вантажем";
+}
+
+== Абстрактні класи
+Створити об'єкт абстрактного класу не можна, це лише основа. Метод `abstract` не має тіла: кожен нащадок зобов'язаний написати своє.
+--- code
+Drink d = new Tea();
+Console.WriteLine(d.Serve());
+
+abstract class Drink
+{
+    protected abstract string Name();        // без тіла
+    public string Serve() => "Подаю " + Name();
+}
+class Tea : Drink
+{
+    protected override string Name() => "чай";
+}
+
+== Інтерфейси
+Список того, що об'єкт уміє, без жодної реалізації. Клас може мати кілька інтерфейсів через кому. `is` перевіряє, чи об'єкт це вміє, і одразу дає змінну.
+--- code
+object[] things = { new Phone(), new Stone() };
+foreach (object o in things)
+{
+    if (o is IRinging r) Console.WriteLine(r.Ring());
+    else Console.WriteLine("мовчить");
+}
+
+interface IRinging { string Ring(); }
+interface ICharging { void Charge(); }
+
+class Phone : IRinging, ICharging
+{
+    public string Ring() => "дзінь";
+    public void Charge() { }
+}
+class Stone { }
+---
+`IComparable<T>` вчить сортуватися: `CompareTo` повертає від'ємне, коли цей об'єкт має стояти раніше, 0 для рівних, додатне, коли пізніше.
+--- code
+var boxes = new List<Box> { new Box(5), new Box(1) };
+boxes.Sort();
+Console.WriteLine(boxes[0].Kg);
+
+class Box : IComparable<Box>
+{
+    public int Kg;
+    public Box(int kg) { Kg = kg; }
+    public int CompareTo(Box other) => Kg.CompareTo(other.Kg);
+}

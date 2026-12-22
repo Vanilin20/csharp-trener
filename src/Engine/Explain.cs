@@ -1,94 +1,16 @@
-using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 
-/// Помилки компілятора й виконання людською українською.
+/// Помилки так, як їх показує Visual Studio: англійською, з кодом і точним місцем.
 static class Explain
 {
-    static readonly Dictionary<string, string> Map = new()
+    public static Problem From(Diagnostic d)
     {
-        ["CS1002"] = "Бракує крапки з комою «;».",
-        ["CS1513"] = "Бракує закривальної дужки «}».",
-        ["CS1514"] = "Бракує відкривальної дужки «{».",
-        ["CS1026"] = "Бракує закривальної дужки «)».",
-        ["CS1003"] = "Тут очікувався символ {0}.",
-        ["CS1001"] = "Тут має бути назва (змінної, методу чи класу).",
-        ["CS1525"] = "Зайвий або неочікуваний символ {0}.",
-        ["CS1010"] = "Рядок тексту не закрито: бракує лапки «\"».",
-        ["CS1012"] = "В одинарних лапках може бути лише один символ. Для тексту потрібні подвійні лапки.",
-        ["CS1022"] = "Зайва дужка або код після кінця програми.",
-        ["CS1519"] = "Тут не може стояти {0}. Перевір дужки вище.",
-        ["CS1520"] = "Методу бракує типу результату (наприклад void або int).",
-        ["CS0103"] = "Назви {0} не існує. Перевір, чи немає помилки в слові й чи оголошено її вище.",
-        ["CS0246"] = "Не знайдено тип {0}. Перевір назву або чи створив ти цей клас.",
-        ["CS0234"] = "У просторі {1} немає {0}.",
-        ["CS0117"] = "У {0} немає {1}.",
-        ["CS1061"] = "У типу {0} немає {1}. Перевір назву і великі літери.",
-        ["CS0029"] = "Не можна покласти {0} у змінну типу {1}.",
-        ["CS0266"] = "Не можна просто так перетворити {0} на {1}. Потрібне явне перетворення, наприклад (int)x.",
-        ["CS0165"] = "Змінній {0} ще не дали значення.",
-        ["CS0128"] = "Змінну {0} тут уже оголошено.",
-        ["CS0136"] = "Назву {0} вже зайнято в зовнішньому блоці. Візьми іншу.",
-        ["CS0102"] = "У {0} вже є {1}.",
-        ["CS0101"] = "Тип {1} оголошено двічі.",
-        ["CS0111"] = "У {1} вже є метод {0} з такими самими параметрами.",
-        ["CS0161"] = "Метод {0} не в усіх випадках повертає значення. Додай return.",
-        ["CS0127"] = "Метод {0} нічого не повертає (void), тож return має бути без значення.",
-        ["CS0126"] = "Тут return має повертати значення типу {0}.",
-        ["CS0019"] = "Операцію {0} не можна застосувати до {1} і {2}.",
-        ["CS0023"] = "Операцію {0} не можна застосувати до {1}.",
-        ["CS0021"] = "До {0} не можна звертатися через [ ].",
-        ["CS0120"] = "{0} належить об'єкту. Спершу створи об'єкт через new або зроби його static.",
-        ["CS0122"] = "{0} закрито (private), звідси його не видно.",
-        ["CS0272"] = "Властивість {0} не можна змінити звідси: її set закритий.",
-        ["CS0200"] = "Властивість {0} лише для читання.",
-        ["CS0191"] = "Поле readonly можна змінити тільки в конструкторі.",
-        ["CS0131"] = "Ліворуч від «=» має бути змінна.",
-        ["CS0201"] = "Цей рядок нічого не робить. Можливо, забув «=» або дужки виклику «()».",
-        ["CS0139"] = "break і continue працюють лише всередині циклу.",
-        ["CS0163"] = "У switch кожен case має закінчуватися на break або return.",
-        ["CS8070"] = "Останній case у switch теж має закінчуватися на break або return.",
-        ["CS0534"] = "{0} має реалізувати абстрактне {1}.",
-        ["CS0535"] = "{0} не реалізує {1} з інтерфейсу.",
-        ["CS0115"] = "{0}: немає чого перевизначати через override. Перевір назву й virtual у батька.",
-        ["CS0506"] = "{0} не можна перевизначити: у батька {1} немає virtual або abstract.",
-        ["CS0144"] = "Не можна створити об'єкт {0}: це абстрактний клас або інтерфейс.",
-        ["CS1501"] = "Метод {0} не приймає стільки параметрів: {1}.",
-        ["CS7036"] = "У виклику бракує параметра {0} для {1}.",
-        ["CS1729"] = "{0} не має конструктора з такою кількістю параметрів: {1}.",
-        ["CS1503"] = "Параметр {0}: очікувався {2}, а передано {1}.",
-        ["CS1955"] = "{0} не метод, дужки «()» тут зайві.",
-        ["CS0428"] = "Забув дужки «()» після методу {0}.",
-        ["CS1579"] = "foreach не може перебирати {0}.",
-        ["CS4033"] = "await працює лише в методі з async.",
-        ["CS4032"] = "await працює лише в методі з async.",
-        ["CS5001"] = "Немає звідки почати програму: потрібен метод Main або код просто у файлі.",
-        ["CS8803"] = "Код програми має стояти вище за класи. Перенеси класи в кінець файлу.",
-        ["CS0116"] = "Методи й змінні мають бути всередині класу.",
-        ["CS0106"] = "Слово {0} тут зайве.",
-        ["CS0052"] = "Доступ не збігається: {1} закритіший за поле {0}.",
-        ["CS0104"] = "Назва {0} є і в {1}, і в {2}. Напиши повністю, яку саме береш.",
-        ["CS0664"] = "Дробове число без літери це double. Для float допиши f: 1.5f.",
-        ["CS1612"] = "Не можна змінити одну частину {0} напряму. Візьми копію, зміни її й поклади назад.",
-    };
-
-    public static Problem From(Diagnostic d, int offset = 0)
-    {
-        string raw = d.GetMessage(System.Globalization.CultureInfo.InvariantCulture);
-        var args = Args(d);
-        string text = null;
-        if (Map.TryGetValue(d.Id, out var f))
-            text = Regex.Replace(f, @"\{([0-3])\}", m => (string)args[m.Groups[1].Value[0] - (char)48]);
-        return new Problem { Id = d.Id, Line = d.Location.GetLineSpan().StartLinePosition.Line + 1, Text = text ?? raw, Raw = raw };
-    }
-    // Аргументи повідомлення Roslyn не віддає назовні, тому беремо те, що в лапках.
-    static object[] Args(Diagnostic d)
-    {
-        string raw = d.GetMessage(System.Globalization.CultureInfo.InvariantCulture);
-        var q = Regex.Matches(raw, "'([^']+)'").Select(m => "«" + m.Groups[1].Value + "»").ToList();
-        if (d.Id is "CS1501" or "CS1729" or "CS1503" && Regex.Match(raw, @"\b(\d+)\b") is { Success: true } n)
-        { if (d.Id == "CS1503") q.Insert(0, n.Groups[1].Value); else q.Insert(Math.Min(1, q.Count), n.Groups[1].Value); }
-        while (q.Count < 4) q.Add("");
-        return q.Cast<object>().ToArray();
+        var s = d.Location.GetLineSpan(); bool at = d.Location != Location.None;
+        return new Problem
+        {
+            Id = d.Id, Text = d.Id + ": " + d.GetMessage(System.Globalization.CultureInfo.InvariantCulture),
+            Line = at ? s.StartLinePosition.Line + 1 : 0, Col = s.StartLinePosition.Character + 1, EndLine = at ? s.EndLinePosition.Line + 1 : 0, EndCol = s.EndLinePosition.Character + 1,
+        };
     }
 
     public static string Runtime(Exception e)
@@ -96,18 +18,10 @@ static class Explain
         while (e is System.Reflection.TargetInvocationException or AggregateException or TypeInitializationException && e.InnerException != null) e = e.InnerException;
         return e switch
         {
-            Support.LimitException { Message: "рекурсія" } => "Метод викликає сам себе без кінця. Перевір, коли рекурсія має зупинитися.",
-            Support.LimitException { Message: "час вийшов" } => "Програма працює надто довго. Найчастіше це нескінченний цикл: перевір, чи умова колись стане хибною.",
-            Support.LimitException => "Програма виводить забагато тексту. Схоже на нескінченний цикл.",
-            DivideByZeroException => "Ділення на нуль.",
-            IndexOutOfRangeException => "Вихід за межі масиву: такого індексу немає.",
-            ArgumentOutOfRangeException => "Індекс або число поза дозволеними межами (" + e.GetType().Name + ").",
-            NullReferenceException => "Звернення до null: об'єкт ще не створено або нічого не знайдено.",
-            FormatException => "Цей текст не можна перетворити на число (FormatException).",
-            KeyNotFoundException => "У словнику немає такого ключа.",
-            InvalidCastException => "Не можна привести об'єкт до цього типу (InvalidCastException).",
-            OverflowException => "Число не влазить у цей тип (OverflowException).",
-            _ => "Помилка під час роботи: " + e.GetType().Name + ": " + e.Message,
+            Support.LimitException { Message: "рекурсія" } => "Stack overflow. The method keeps calling itself and never stops.",
+            Support.LimitException { Message: "час вийшов" } => "Time limit exceeded. The program ran too long, most likely an infinite loop.",
+            Support.LimitException => "Output limit exceeded. The program prints too much, most likely an infinite loop.",
+            _ => $"Unhandled exception. {e.GetType().FullName}: {e.Message}",
         };
     }
 }

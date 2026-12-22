@@ -1,0 +1,55 @@
+== List
+Список, який росте сам. У кутових дужках тип елементів. Номери з 0, а кількість каже `Count`, не `Length`.
+--- code
+var pets = new List<string> { "кіт", "пес" };
+pets.Add("їжак");            // у кінець
+pets.Insert(0, "риба");      // на місце 0
+pets.Remove("пес");          // за значенням
+pets.RemoveAt(0);            // за номером
+Console.WriteLine(pets[0]);
+Console.WriteLine(pets.Count);
+Console.WriteLine(pets.Contains("кіт"));
+foreach (string p in pets) Console.WriteLine(p);
+---
+Під час `foreach` список міняти не можна. Коли треба видаляти на ходу, йдуть звичайним `for` з кінця до початку.
+
+== Dictionary
+Пари «ключ і значення»: за ключем одразу знаходиться значення. Ключі не повторюються. Спершу тип ключа, потім тип значення.
+--- code
+var age = new Dictionary<string, int>();
+age["Ада"] = 30;             // додати або замінити
+age["Лін"] = 25;
+age["Ада"]++;
+Console.WriteLine(age["Ада"]);
+Console.WriteLine(age.ContainsKey("Том"));
+foreach (var pair in age) Console.WriteLine($"{pair.Key} -> {pair.Value}");
+---
+Якщо ключа немає, `age["Том"]` падає. `TryGetValue` каже, чи є ключ, і одразу дає значення.
+--- code
+var price = new Dictionary<string, int> { ["чай"] = 40 };
+if (price.TryGetValue("чай", out int p)) Console.WriteLine(p);
+if (!price.TryGetValue("сік", out int q)) Console.WriteLine("немає");
+
+== HashSet
+Набір без повторів. Додати те саме вдруге не вийде, а перевірка `Contains` дуже швидка. Порядок і номери тут не мають значення.
+--- code
+var seen = new HashSet<int> { 1, 2 };
+Console.WriteLine(seen.Add(2));      // уже є
+Console.WriteLine(seen.Add(3));      // новий
+Console.WriteLine(seen.Count);
+Console.WriteLine(seen.Contains(1));
+
+== Queue і Stack
+`Queue` це черга: хто перший прийшов, той перший вийшов. `Stack` це стопка: останнє покладене беруть першим. `Peek` дивиться, не забираючи.
+--- code
+var q = new Queue<string>();
+q.Enqueue("перший");
+q.Enqueue("другий");
+Console.WriteLine(q.Dequeue());
+
+var st = new Stack<string>();
+st.Push("нижня");
+st.Push("верхня");
+Console.WriteLine(st.Peek());
+Console.WriteLine(st.Pop());
+Console.WriteLine(st.Count);         // перед Pop перевіряй, чи не 0

@@ -1,0 +1,64 @@
+== Параметри і результат
+Метод це шматок коду з назвою. Спершу пишуть тип результату, потім назву, у дужках параметри. `void` означає, що результату немає. `return` віддає відповідь і закінчує метод.
+--- code
+Hello("Ада");
+int s = Sum(2, 3);
+Console.WriteLine(s);
+Console.WriteLine(Half(9));
+
+void Hello(string name)              // нічого не повертає
+{
+    Console.WriteLine("Привіт, " + name);
+}
+int Sum(int a, int b)                // повертає int
+{
+    return a + b;
+}
+double Half(int x) => x / 2.0;       // коротко, в один вираз
+
+== Перевантаження і значення за замовчуванням
+Методи з однаковою назвою, але різними параметрами, це перевантаження: компілятор сам вибирає потрібний. Параметр зі значенням після `=` можна не передавати. `params` приймає скільки завгодно значень як масив.
+Методи, які викликають з будь-якого місця, складають у `static class`.
+--- code
+Console.WriteLine(Text.Line("-"));
+Console.WriteLine(Text.Line("=", 5));
+Console.WriteLine(Text.Of(7));
+Console.WriteLine(Text.Of(true));
+Console.WriteLine(Text.Count(4, 4, 4));
+
+static class Text
+{
+    public static string Line(string c, int n = 3) => string.Concat(Enumerable.Repeat(c, n));
+    public static string Of(int x) => "число " + x;
+    public static string Of(bool x) => "так чи ні: " + x;
+    public static int Count(params int[] all) => all.Length;
+}
+
+== ref і out
+Зазвичай метод отримує копію. З `ref` він працює із самою змінною. `out` теж віддає значення назовні, і метод зобов'язаний його записати. Слово пишуть і в методі, і у виклику.
+--- code
+int hp = 10;
+Boost(ref hp);
+Console.WriteLine(hp);
+
+Split(17, out int tens, out int ones);
+Console.WriteLine($"{tens} і {ones}");
+
+void Boost(ref int x) { x += 50; }
+void Split(int n, out int a, out int b)
+{
+    a = n / 10;
+    b = n % 10;
+}
+
+== Рекурсія
+Метод викликає сам себе з меншою задачею. Першим рядком завжди стоїть зупинка: випадок, коли відповідь уже відома.
+--- code
+Count(3);
+
+void Count(int n)
+{
+    if (n == 0) return;        // зупинка
+    Console.WriteLine(n);
+    Count(n - 1);              // та сама задача, але менша
+}

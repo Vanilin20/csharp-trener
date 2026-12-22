@@ -1,0 +1,73 @@
+== enum
+Перелік назв замість чисел чи рядків: помилитися в слові вже не вийде. Усередині це числа від 0, тому можна перетворити туди й назад.
+--- code
+Size s = Size.Medium;
+Console.WriteLine(s);
+Console.WriteLine((int)s);
+Console.WriteLine((Size)2);
+
+switch (s)
+{
+    case Size.Small: Console.WriteLine("S"); break;
+    case Size.Medium: Console.WriteLine("M"); break;
+    default: Console.WriteLine("L"); break;
+}
+
+enum Size { Small, Medium, Large }
+
+== struct
+Схожий на клас, але під час присвоєння копіюється повністю. Підходить для малих значень: точка, колір, гроші.
+--- code
+var a = new Money(5);
+var b = a;            // копія
+b.Uah = 100;
+Console.WriteLine(a.Uah);
+Console.WriteLine((a + b).Uah);
+
+struct Money
+{
+    public int Uah;
+    public Money(int uah) { Uah = uah; }
+
+    // що робити зі знаком + між двома Money
+    public static Money operator +(Money x, Money y) => new Money(x.Uah + y.Uah);
+}
+
+== Кортежі
+Кілька значень у дужках як одне. Так метод повертає дві відповіді одразу. Кортеж може бути й ключем словника.
+--- code
+(int, string) p = (7, "сім");
+Console.WriteLine(p.Item2);
+
+var (whole, rest) = Divide(17, 5);   // розібрати на дві змінні
+Console.WriteLine($"{whole} і {rest}");
+
+var map = new Dictionary<(int, int), string>();
+map[(2, 3)] = "дерево";
+Console.WriteLine(map[(2, 3)]);
+
+(int, int) Divide(int a, int b) => (a / b, a % b);
+
+== record
+Клас для даних в один рядок. Два записи з однаковими даними рівні. `with` робить копію зі зміною, старий лишається як був.
+--- code
+var a = new Coord(1, 2);
+var b = a with { Y = 9 };
+Console.WriteLine(b);
+Console.WriteLine(a == new Coord(1, 2));
+
+record Coord(int X, int Y);
+---
+Вираз `switch` дивиться на тип і вміст та віддає значення. Гілки перевіряються згори вниз, `_` це все інше.
+--- code
+Console.WriteLine(Say(new Dog(12)));
+Console.WriteLine(Say(new Dog(3)));
+Console.WriteLine(Say("щось"));
+
+string Say(object o) => o switch
+{
+    Dog { Kg: > 10 } d => $"великий, {d.Kg} кг",
+    Dog d => $"малий, {d.Kg} кг",
+    _ => "не пес",
+};
+record Dog(int Kg);

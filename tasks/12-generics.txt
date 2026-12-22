@@ -2,7 +2,7 @@
 
 == Узагальнені методи
 
-### vypadkovyi | Останній елемент будь-чого
+### vypadkovyi | Last of Anything
 need: generic
 Напиши `static class Arr` з методом `Last<T>(T[] a)`, який повертає останній елемент масиву будь-якого типу, а для порожнього масиву `default(T)`.
 --- main
@@ -18,6 +18,15 @@ static class Arr
 {
 
 }
+--- hint
+static class Arr
+{
+    public static T Last<T>(T[] a)
+    {
+        if (порожній) return default(T);
+        return останній;
+    }
+}
 --- sol
 static class Arr
 {
@@ -30,7 +39,7 @@ static class Arr
 --- tests
 Console.WriteLine(Arr.Last(new string[0]) == null); Console.WriteLine(Arr.Last(new[] { 'а' }));
 
-### naibilshyi-t | Найбільший із будь-яких
+### naibilshyi-t | Max of Anything
 need: generic, where
 ban: Max
 Напиши `static class Arr` з методом `Largest<T>(List<T> items)`, де `T` обмежено так: `where T : IComparable<T>`. Метод повертає найбільший елемент. Список не порожній.
@@ -44,6 +53,14 @@ Console.WriteLine(Arr.Largest(new List<string> { "б", "в", "а" }));
 static class Arr
 {
 
+}
+--- hint
+public static T Largest<T>(List<T> items) where T : IComparable<T>
+{
+    T best = перший;
+    foreach (T x in items)
+        if (x.CompareTo(best) додатне) best = x;
+    return best;
 }
 --- sol
 static class Arr
@@ -61,7 +78,7 @@ Console.WriteLine(Arr.Largest(new List<double> { -1.5, -0.5, -2 }) + " " + Arr.L
 
 == Узагальнені класи
 
-### svii-stek | Власний стек
+### svii-stek | Your Own Stack
 need: generic, масив
 ban: Stack, List
 Напиши клас `MyStack<T>` на звичайному масиві: `Push(T item)`, `T Pop()`, властивість `Count`. Коли масив заповнено, створи вдвічі більший і перенеси дані. `Pop` на порожньому стеку кидає `InvalidOperationException`.
@@ -75,6 +92,23 @@ Console.WriteLine(s.Pop() + " " + s.Pop() + " " + s.Count);
 class MyStack<T>
 {
 
+}
+--- hint
+class MyStack<T>
+{
+    T[] data = new T[4];
+    public int Count { get; private set; }
+
+    public void Push(T item)
+    {
+        if (місця немає) новий масив удвічі більший, перенести
+        покласти, збільшити Count
+    }
+    public T Pop()
+    {
+        if (порожньо) throw new InvalidOperationException();
+        зменшити Count, повернути елемент
+    }
 }
 --- sol
 class MyStack<T>
@@ -102,7 +136,7 @@ class MyStack<T>
 --- tests
 var s = new MyStack<string>(); s.Push("а"); s.Push("б"); Console.WriteLine(s.Pop() + s.Pop() + s.Count); try { s.Pop(); } catch (InvalidOperationException) { Console.WriteLine("порожньо"); }
 
-### pul | Пул об'єктів
+### pul | Object Pool
 need: generic, where, new
 Щоб не створювати кулі щоразу, їх повертають у пул. Напиши клас `Pool<T> where T : new()`:
 - `T Get()` дає вільний об'єкт, а якщо вільних немає, створює новий
@@ -124,6 +158,19 @@ class Pool<T> where T : new()
 {
 
 }
+--- hint
+class Pool<T> where T : new()
+{
+    readonly Stack<T> free = ...;
+    public int Created { get; private set; }
+
+    public T Get()
+    {
+        if (є вільні) return один із них;
+        порахувати, return new T();
+    }
+    public void Release(T item) { ... }
+}
 --- sol
 class Bullet { }
 
@@ -144,7 +191,7 @@ class Pool<T> where T : new()
 --- tests
 var p = new Pool<List<int>>(); Console.WriteLine(p.Created); var l = p.Get(); p.Release(l); p.Get(); p.Get(); Console.WriteLine(p.Created);
 
-### indexator | Сітка з індексатором
+### indexator | Grid with an Indexer
 need: generic, індексатор
 Напиши клас `Grid<T>` з конструктором `Grid(int width, int height, T fill)`: усі клітинки спочатку дорівнюють `fill`. Доступ через `grid[x, y]` на читання і запис. За межами сітки читання дає `fill`, а запис нічого не робить.
 --- main
@@ -161,6 +208,19 @@ Console.WriteLine(g[-1, 0]);
 class Grid<T>
 {
 
+}
+--- hint
+class Grid<T>
+{
+    T[,] cells; T fill;
+    public Grid(int width, int height, T fill) { заповнити двома циклами }
+
+    bool Inside(int x, int y) => ...;
+    public T this[int x, int y]
+    {
+        get => Inside(x, y) ? клітинка : fill;
+        set { if (Inside(x, y)) ... = value; }
+    }
 }
 --- sol
 class Grid<T>
@@ -192,7 +252,7 @@ var g = new Grid<int>(1, 1, 7); Console.WriteLine(g[0, 0] + " " + g[5, 5]); g[0,
 
 == Методи-розширення
 
-### extension | Додати метод чужому типу
+### extension | Extend a Type
 need: static, this
 Напиши `static class Ext` з двома методами-розширеннями:
 - `string Repeat(this string s, int n)` повторює рядок `n` разів
@@ -207,6 +267,15 @@ True False
 static class Ext
 {
 
+}
+--- hint
+static class Ext
+{
+    public static string Repeat(this string s, int n)
+    {
+        for ... дописувати s
+    }
+    public static bool Between(this int x, int a, int b) => дві умови;
 }
 --- sol
 static class Ext
@@ -223,7 +292,7 @@ static class Ext
 --- tests
 Console.WriteLine("[" + "а".Repeat(0) + "] " + 0.Between(0, 0) + " " + (-1).Between(0, 9));
 
-### extension-t | Перемішати список
+### extension-t | Shuffle a List
 need: generic, this
 Напиши метод-розширення `void Shuffle<T>(this List<T> list, Random random)`, що перемішує сам список. Алгоритм Фішера-Єйтса: іди `i` від останнього індексу до 1, бери `j = random.Next(i + 1)` і міняй елементи `i` та `j` місцями.
 --- main
@@ -238,6 +307,18 @@ Console.WriteLine(list.Count + " " + !list.SequenceEqual(new[] { 1, 2, 3, 4, 5, 
 static class Ext
 {
 
+}
+--- hint
+static class Ext
+{
+    public static void Shuffle<T>(this List<T> list, Random random)
+    {
+        for (int i = останній; i > 0; i--)
+        {
+            int j = random.Next(...);
+            поміняти елементи i та j
+        }
+    }
 }
 --- sol
 static class Ext
@@ -258,7 +339,7 @@ var l = new List<int>(); l.Shuffle(new Random(1)); Console.WriteLine(l.Count);
 
 == Подумати
 
-### kupa | Черга з пріоритетом
+### kupa | Priority Queue
 tag: олімп
 need: generic, where
 ban: PriorityQueue, SortedSet, SortedDictionary, Sort, OrderBy, Min
@@ -274,6 +355,17 @@ while (h.Count > 0) Console.Write(h.Pop() + " ");
 class MinHeap<T> where T : IComparable<T>
 {
 
+}
+--- hint
+class MinHeap<T> where T : IComparable<T>
+{
+    readonly List<T> a = ...;
+
+    Add: покласти в кінець;
+         while (менший за батька) поміняти з батьком, піднятися
+    Pop: запам'ятати a[0]; останній поставити на його місце;
+         while (true) вибрати меншого з дітей, 2 * i + 1 і 2 * i + 2;
+             якщо діти не менші, готово; інакше поміняти й спуститися
 }
 --- sol
 class MinHeap<T> where T : IComparable<T>

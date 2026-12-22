@@ -6,16 +6,19 @@
 <title>Тренажер C#</title>
 <meta name="description" content="Щоденні задачі на C#: від Console.WriteLine до LINQ, async і Unity.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#f4f5f1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#15181a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#1c5f66"><meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-title" content="C#">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="fonts/geologica-cyrillic.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/geologica-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav id="nav" aria-label="Розділи"></nav>
-<main id="main" tabindex="-1"></main>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".34" stop-color="#fff" stop-opacity=".07"/><stop offset=".36" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".13"/></linearGradient></defs></svg>
+<main id="home" hidden><div id="lid"><div class="logo" aria-hidden="true">C#</div><p id="streak"></p><div id="stick"></div><div id="cat"><i></i><i></i><i></i><canvas></canvas></div>
+<section id="sheet"><span class="slot" aria-hidden="true"></span><div id="prize"></div><div class="say"><h1></h1><p id="about" role="status"></p></div><button class="btn go" id="open"></button><ol id="week" aria-label="Останні сім днів"></ol><nav><a href="#/tasks">Усі задачі</a><a href="#/codes">Мої коди</a><a href="#/sandbox">Пісочниця</a><a href="#/settings" aria-label="Налаштування" class="gear"></a></nav></section></div></main>
+<main id="tasks" class="page" hidden></main><main id="block" class="page" hidden></main><main id="codes" class="page" hidden></main><main id="task" hidden></main><main id="set" class="page" hidden></main>
+<dialog id="look"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>Для тренажера потрібен JavaScript.</noscript>
 <script type="module" src="app.js"></script>

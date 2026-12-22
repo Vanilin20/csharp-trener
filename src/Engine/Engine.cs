@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-public static class Engine
+public static partial class Engine
 {
     static List<MetadataReference> refs;
     static readonly CSharpParseOptions Parse = new(LanguageVersion.Latest);
@@ -53,15 +53,18 @@ public static class Engine
         if (!emit.Success)
         {
             var errs = emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
-            var own = errs.Where(d => d.Location.SourceTree?.FilePath == "код.cs" || d.Location == Location.None).ToList();
-            if (own.Count > 0) return Fail(r, own);
+            if (errs.Any(d => d.Location.SourceTree?.FilePath == "код.cs" || d.Location == Location.None))
+            {
+                var own = Own(user, q.Unity); // без вставок запобіжника місця помилок точні
+                return Fail(r, own.Count > 0 ? own : errs);
+            }
             // Помилка лише в тесті: клас чи метод названо не так, як просить умова.
-            foreach (var p in errs.Select(d => Explain.From(d)).DistinctBy(p => p.Text).Take(4)) { p.Line = 0; p.Text = "Перевірка не змогла скористатися твоїм кодом. " + p.Text; r.Problems.Add(p); }
+            foreach (var p in errs.Select(d => Explain.From(d)).DistinctBy(p => p.Text).Take(4)) { p.Line = 0; p.Text = "The tests cannot use your code. " + p.Text; r.Problems.Add(p); }
             r.Status = "compile"; return r;
         }
         if (!harness && !main)
         {
-            r.Status = "compile"; r.Problems.Add(new Problem { Id = "CS5001", Text = "Немає що запускати: напиши код програми або метод Main." }); return r;
+            r.Status = "compile"; r.Problems.Add(new Problem { Id = "CS5001", Text = "CS5001: Program does not contain a static 'Main' method suitable for an entry point" }); return r;
         }
 
         foreach (var n in q.Need) if (!Rules.Has(root, n)) r.Problems.Add(new Problem { Id = "need", Text = "За умовою тут треба використати: " + n + "." });
@@ -114,7 +117,7 @@ public static class Engine
     static Response Fail(Response r, List<Diagnostic> d)
     {
         r.Status = "compile";
-        r.Problems.AddRange(d.Select(x => Explain.From(x)).DistinctBy(p => (p.Line, p.Text)).OrderBy(p => p.Line).Take(6));
+        r.Problems.AddRange(d.Select(x => Explain.From(x)).DistinctBy(p => (p.Line, p.Text)).OrderBy(p => p.Line).ThenBy(p => p.Col).Take(20));
         return r;
     }
 

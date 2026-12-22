@@ -2,7 +2,7 @@
 
 == try і catch
 
-### bezpechne-dilennia | Ділення без падіння
+### bezpechne-dilennia | Safe Division
 need: try, catch
 Зчитай два цілі числа і виведи результат ділення першого на друге. Якщо друге 0, злови `DivideByZeroException` і виведи `Ділити на нуль не можна`. Якщо введено не число, злови `FormatException` і виведи `Це не число`.
 --- in
@@ -10,6 +10,14 @@ need: try, catch
 0
 --- out
 Ділити на нуль не можна
+--- hint
+try
+{
+    прочитати два числа
+    вивести частку
+}
+catch (DivideByZeroException) { ... }
+catch (FormatException) { ... }
 --- sol
 try
 {
@@ -35,7 +43,7 @@ catch (FormatException)
 5
 п'ять
 
-### finally | Закрити двері завжди
+### finally | Always Close the Door
 need: finally
 Зчитай індекс. Є масив `{ "їжа", "вода", "мед" }`. Виведи `Відчиняю комору`, потім предмет за індексом. Якщо такого індексу немає, злови `IndexOutOfRangeException` і виведи `Порожня полиця`. У блоці `finally` завжди виводь `Зачиняю комору`.
 --- in
@@ -44,6 +52,14 @@ need: finally
 Відчиняю комору
 Порожня полиця
 Зачиняю комору
+--- hint
+вивести "Відчиняю комору"
+try
+{
+    вивести полицю за індексом
+}
+catch (IndexOutOfRangeException) { ... }
+finally { вивести "Зачиняю комору" }
 --- sol
 string[] shelf = { "їжа", "вода", "мед" };
 int i = int.Parse(Console.ReadLine());
@@ -67,13 +83,20 @@ finally
 ===
 -1
 
-### sproby | Сума, попри помилки
+### sproby | Sum Despite Errors
 need: try, foreach
 Зчитай рядок зі словами через пробіл. Додай ті, що є цілими числами, а решту порахуй. Кожне слово перетворюй через `int.Parse` у власному `try`, щоб одна помилка не зупинила решту. Завелике число (`OverflowException`) теж рахуй як помилку.
 --- in
 5 кіт 7 99999999999 1
 --- out
 Сума: 13, помилок: 2
+--- hint
+foreach (string s in слова)
+{
+    try { додати int.Parse(s) }
+    catch (FormatException) { порахувати помилку }
+    catch (OverflowException) { порахувати помилку }
+}
 --- sol
 int sum = 0, bad = 0;
 foreach (string s in Console.ReadLine().Split(' '))
@@ -91,7 +114,7 @@ Console.WriteLine($"Сума: {sum}, помилок: {bad}");
 
 == throw
 
-### perevirka | Сувора перевірка
+### perevirka | Strict Validation
 need: throw
 Клас `Account` з конструктором без параметрів і властивістю `Gold` (спочатку 0). `Deposit(int n)` кидає `ArgumentException`, якщо `n` не більше за 0. `Withdraw(int n)` кидає `InvalidOperationException`, якщо золота мало. Після помилки `Gold` не змінюється.
 --- main
@@ -111,6 +134,22 @@ Console.WriteLine(a.Gold);
 class Account
 {
 
+}
+--- hint
+class Account
+{
+    public int Gold { get; private set; }
+
+    public void Deposit(int n)
+    {
+        if (n не додатне) throw new ArgumentException("...");
+        додати
+    }
+    public void Withdraw(int n)
+    {
+        if (мало) throw new InvalidOperationException("...");
+        відняти
+    }
 }
 --- sol
 class Account
@@ -132,7 +171,7 @@ class Account
 --- tests
 var a = new Account(); try { a.Deposit(0); Console.WriteLine("пропустив 0"); } catch (ArgumentException) { Console.WriteLine("0 не можна"); } a.Deposit(5); a.Withdraw(5); Console.WriteLine(a.Gold);
 
-### vlasnyi-vyniatok | Власний виняток
+### vlasnyi-vyniatok | Custom Exception
 need: throw
 Напиши клас `NotEnoughManaException : Exception` з властивістю `Missing` (скільки мани бракує). Клас `Mage` з конструктором `Mage(int mana)`, властивістю `Mana` і методом `Cast(int cost)`, що витрачає ману або кидає цей виняток. Текст винятку (`Message`): `Бракує мани: N`, його передають у `base(...)`.
 --- main
@@ -144,6 +183,21 @@ Console.WriteLine(m.Mana);
 --- out
 Бракує мани: 15 / 15
 10
+--- hint
+class NotEnoughManaException : Exception
+{
+    public int Missing { get; }
+    public NotEnoughManaException(int missing) : base($"...") { ... }
+}
+class Mage
+{
+    властивість Mana, конструктор
+    public void Cast(int cost)
+    {
+        if (мани мало) throw new NotEnoughManaException(скільки бракує);
+        відняти
+    }
+}
 --- sol
 class NotEnoughManaException : Exception
 {
@@ -172,7 +226,7 @@ var m = new Mage(0); m.Cast(0); try { m.Cast(1); } catch (Exception e) { Console
 
 == null
 
-### null-oper | Без жодного if
+### null-oper | No if Allowed
 need: ?., ??
 ban: if, ?:
 Клас `Pet` має поле `Name`, клас `Player` має поле `Pet` (може бути `null`). Напиши `static class Ui` з методом `PetName(Player p)`, який повертає ім'я улюбленця або `немає`, якщо улюбленця, його імені чи самого гравця немає. Використай `?.` і `??`.
@@ -200,6 +254,15 @@ static class Ui
 {
 
 }
+--- hint
+class Pet { поле Name }
+class Player { поле Pet }
+
+static class Ui
+{
+    // після кожної крапки може бути null
+    public static string PetName(Player p) => p?.....?.... ?? "немає";
+}
 --- sol
 class Pet
 {
@@ -218,7 +281,7 @@ static class Ui
 --- tests
 Console.WriteLine(Ui.PetName(new Player { Pet = new Pet() }));
 
-### nullable | Може й не бути числа
+### nullable | Maybe a Number
 Напиши `static class Search` з методом `int? FirstNegative(int[] a)`: перше від'ємне число або `null`, якщо таких немає.
 Тип `int?` це число, якого може не бути.
 --- main
@@ -234,6 +297,13 @@ static class Search
 {
 
 }
+--- hint
+public static int? FirstNegative(int[] a)
+{
+    foreach (int x in a)
+        if (від'ємне) return x;
+    return null;
+}
 --- sol
 static class Search
 {
@@ -248,7 +318,7 @@ Console.WriteLine(Search.FirstNegative(new int[0]) == null); Console.WriteLine(S
 
 == Подумати
 
-### formula | Рахівник формул
+### formula | Formula Evaluator
 tag: олімп
 Зчитай вираз із цілих невід'ємних чисел, `+ - * /` і дужок, без пробілів. Множення і ділення сильніші за додавання; ділення цілочисельне. Виведи результат.
 Якщо вираз записано неправильно, виведи `Помилка у виразі`, а якщо ділять на нуль, `Ділення на нуль`.
@@ -257,6 +327,18 @@ tag: олімп
 2+3*(4-1)
 --- out
 11
+--- hint
+int pos = 0;
+try { Sum(); якщо рядок не дочитано, помилка }
+catch ...
+
+int Sum()     { добуток; while (далі + або -) ще добуток }
+int Product() { множник; while (далі * або /) ще множник }
+int Factor()
+{
+    if (тут дужка) { пропустити її; Sum(); перевірити закривальну }
+    інакше зібрати цифри в число
+}
 --- sol
 string s = Console.ReadLine();
 int pos = 0;

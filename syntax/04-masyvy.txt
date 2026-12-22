@@ -1,0 +1,53 @@
+== Створити й перебрати
+Масив це ряд значень одного типу. Довжина стала, її каже `Length`. Номери починаються з 0, тому останній елемент має номер `Length - 1`.
+--- code
+int[] marks = { 9, 7, 12 };      // одразу зі значеннями
+string[] names = new string[2];  // порожній на два місця
+names[0] = "Ада";
+names[1] = "Лін";
+
+for (int i = 0; i < marks.Length; i++) Console.WriteLine($"{i}: {marks[i]}");
+foreach (string n in names) Console.WriteLine(n);
+---
+Рядок чисел ділять на шматки через `Split`, а кожен шматок окремо перетворюють на число.
+--- in
+4 8 15
+--- code
+string[] parts = Console.ReadLine().Split(' ');
+int[] a = new int[parts.Length];
+for (int i = 0; i < a.Length; i++) a[i] = int.Parse(parts[i]);
+Console.WriteLine(a[0] + a[2]);
+
+== Пошук у масиві
+Заводять змінну з найкращим варіантом на цю мить і порівнюють із нею кожен елемент. Коли потрібне лише перше влучання, цикл зупиняють через `break`.
+--- code
+int[] t = { 12, 5, 30, 5 };
+int min = t[0];                  // починаємо з першого
+int where = -1;                  // -1 означає «ще не знайшли»
+for (int i = 0; i < t.Length; i++)
+{
+    if (t[i] < min) min = t[i];
+    if (t[i] == 5 && where == -1) where = i;
+}
+Console.WriteLine($"{min} на місці {where}");
+
+== Змінити масив
+В елемент пишуть так само, як у змінну: `a[i] = ...`. Щоб поміняти два елементи місцями, один на мить кладуть у третю змінну. Усі разом виводять через `string.Join`.
+--- code
+int[] a = { 1, 2, 3 };
+int temp = a[0];
+a[0] = a[2];
+a[2] = temp;
+a[1] *= 10;
+Console.WriteLine(string.Join(" ", a));
+
+== Двовимірні масиви
+Таблиця з рядками й стовпчиками: тип `int[,]`, а доступ через два номери, спершу рядок, потім стовпчик. Розміри кажуть `GetLength(0)` і `GetLength(1)`.
+--- code
+int[,] g = new int[2, 3];        // 2 рядки по 3 клітинки
+g[1, 2] = 7;
+for (int y = 0; y < g.GetLength(0); y++)
+{
+    for (int x = 0; x < g.GetLength(1); x++) Console.Write(g[y, x]);
+    Console.WriteLine();
+}

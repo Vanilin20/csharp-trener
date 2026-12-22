@@ -1,0 +1,91 @@
+== Поля і методи
+Клас описує, що об'єкт має (поля) і що вміє (методи). `public` видно всім, `private` лише всередині класу. Об'єкт створюють через `new`.
+--- code
+var lamp = new Lamp();
+lamp.Place = "кухня";
+lamp.Switch();
+Console.WriteLine(lamp.Text());
+
+class Lamp
+{
+    public string Place;             // поле
+    bool on;                         // без слова public це private
+
+    public void Switch()             // метод, що змінює об'єкт
+    {
+        on = !on;
+    }
+    public string Text() => $"{Place}: {(on ? "світить" : "темно")}";
+}
+
+== Конструктори
+Метод без типу результату, назва як у класу. Він спрацьовує на `new` і заповнює поля. `this.x` це поле, а просто `x` параметр. Поле `readonly` можна записати тільки тут.
+--- code
+Console.WriteLine(new Book("Кобзар", 200).Pages);
+Console.WriteLine(new Book("Записник").Pages);
+
+class Book
+{
+    public readonly string Title;
+    public int Pages;
+
+    public Book(string title, int pages)
+    {
+        Title = title;
+        Pages = pages;
+    }
+    public Book(string title) : this(title, 50) { }   // викликає перший
+}
+
+== Властивості
+Зовні схожа на поле, а всередині має `get` (прочитати) і `set` (записати). Нове значення в `set` зветься `value`. `private set` дозволяє змінювати лише зсередини.
+--- code
+var c = new Circle { R = 2 };
+c.Width = 10;
+Console.WriteLine($"{c.R} {c.Width} {c.IsBig} {c.Moves}");
+
+class Circle
+{
+    public double R { get; set; }                 // звичайна
+    public int Moves { get; private set; } = 1;   // ззовні лише читати
+    public bool IsBig => R > 3;                   // рахується щоразу
+    public double Width                           // своя логіка
+    {
+        get { return R * 2; }
+        set { R = value / 2; Moves++; }
+    }
+}
+
+== static
+`static` належить самому класу, а не об'єкту, тому він один на всіх. Звертаються через назву класу.
+--- code
+new Ticket(); new Ticket();
+Console.WriteLine(Ticket.Sold);
+Console.WriteLine(Ticket.Price());
+
+class Ticket
+{
+    public static int Sold;                  // одне на всі квитки
+    public Ticket() { Sold++; }
+    public static int Price() => 100;
+}
+
+== Об'єкти разом
+Клас це такий самий тип, як `int`: об'єкт можна передати в метод, покласти в поле чи список. `null` означає «об'єкта немає». `ToString()` каже, як об'єкт виглядає у виводі.
+--- code
+var a = new Cat("Мурко", 4);
+var b = new Cat("Рудик", 6);
+Console.WriteLine(a.Heavier(b));
+
+var home = new List<Cat> { a, b };
+foreach (Cat c in home) Console.WriteLine(c);
+
+class Cat
+{
+    public string Name { get; }
+    public int Kg { get; }
+    public Cat(string name, int kg) { Name = name; Kg = kg; }
+
+    public Cat Heavier(Cat other) => other.Kg > Kg ? other : this;
+    public override string ToString() => $"{Name}, {Kg} кг";
+}

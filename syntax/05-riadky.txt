@@ -1,0 +1,41 @@
+== Методи рядка
+Метод викликають через крапку. Сам рядок не змінюється: метод віддає новий, тому результат треба зберегти або вивести. Виклики можна ставити ланцюжком.
+--- code
+string s = "  Дім.txt ";
+s = s.Trim();                          // без пробілів по краях
+Console.WriteLine(s.Length);           // скільки символів
+Console.WriteLine(s.ToUpper());        // є і ToLower
+Console.WriteLine(s.Replace("і", "и"));
+Console.WriteLine(s.StartsWith("Дім")); // є EndsWith, Contains
+Console.WriteLine(s.IndexOf('.'));     // де стоїть, або -1
+Console.WriteLine(s.Substring(4));     // від місця 4 до кінця
+Console.WriteLine(s.Substring(0, 3));  // від 0, три символи
+
+== Split і Join
+`Split` ріже рядок на масив шматків, `string.Join` склеює масив у рядок із розділювачем між шматками.
+--- code
+string line = "сіль,перець,мед";
+string[] parts = line.Split(',');
+Console.WriteLine(parts.Length);
+Console.WriteLine(parts[1]);
+Console.WriteLine(parts[1][0]);        // перша літера другого шматка
+Console.WriteLine(string.Join(" + ", parts));
+
+== StringBuilder
+Рядок не можна змінити на місці, а `StringBuilder` можна. Він швидкий, коли текст збирають у циклі. Живе в `System.Text`, тож угорі потрібен `using`.
+--- code
+using System.Text;
+
+var sb = new StringBuilder();
+for (int i = 0; i < 3; i++) sb.Append(i).Append(';');
+sb[0] = 'X';                           // замінити один символ
+Console.WriteLine(sb.ToString());
+
+== Символи
+`s[i]` це один символ, тип `char`. Його пишуть в одинарних лапках. Усередині символ це число, тому літери можна порівнювати й зсувати.
+--- code
+string s = "b7Q";
+Console.WriteLine(char.IsDigit(s[1]));   // є IsLetter, IsUpper, IsLower
+Console.WriteLine(char.ToLower(s[2]));
+Console.WriteLine(s[0] - 'a');           // відстань від літери a
+Console.WriteLine((char)('a' + 3));      // число назад у літеру

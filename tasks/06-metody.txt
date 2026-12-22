@@ -2,7 +2,7 @@
 
 == Параметри і результат
 
-### pryvitannia | Привітання для кожного
+### pryvitannia | Greet Everyone
 need: метод
 Напиши метод `Greet(string name)`, який виводить `Вітаю, NAME!`. Виклич його для кожного імені з рядка, де імена йдуть через пробіл.
 --- in
@@ -11,6 +11,14 @@ need: метод
 Вітаю, Орест!
 Вітаю, Соля!
 Вітаю, Мурко!
+--- hint
+foreach (string name in рядок.Split(' '))
+    Greet(name);
+
+void Greet(string name)
+{
+    вивести вітання
+}
 --- sol
 foreach (string name in Console.ReadLine().Split(' ')) Greet(name);
 
@@ -23,7 +31,7 @@ void Greet(string name)
 ===
 А Б В Г
 
-### krytychnyi | Критичний удар
+### krytychnyi | Critical Hit
 need: метод, return
 Напиши метод `Damage(int attack, int armor, bool crit)`, який повертає урон: атака мінус броня, при критичному ударі результат подвоюється. Менше 1 урон не буває.
 Зчитай атаку, броню і `так`/`ні`, виведи результат методу.
@@ -33,6 +41,15 @@ need: метод, return
 так
 --- out
 12
+--- hint
+прочитати дані й вивести Damage(...)
+
+int Damage(int attack, int armor, bool crit)
+{
+    int d = атака мінус броня;
+    if (crit) подвоїти
+    return не менше за 1;       // Math.Max
+}
 --- sol
 int attack = int.Parse(Console.ReadLine());
 int armor = int.Parse(Console.ReadLine());
@@ -62,7 +79,7 @@ int Damage(int attack, int armor, bool crit)
 1
 так
 
-### proste | Просте число
+### proste | Prime Number
 need: метод, return
 Напиши метод `IsPrime(int n)`, який повертає `bool`. Число просте, якщо воно більше за 1 і ділиться лише на 1 і на себе.
 Зчитай `n` і виведи через пробіл усі прості числа від 1 до `n`.
@@ -70,6 +87,17 @@ need: метод, return
 20
 --- out
 2 3 5 7 11 13 17 19
+--- hint
+for (i від 1 до n)
+    if (IsPrime(i)) вивести i
+
+bool IsPrime(int n)
+{
+    if (n менше 2) return false;
+    for (дільник від 2, доки d * d <= n)
+        if (ділиться) return false;
+    return true;
+}
 --- sol
 int n = int.Parse(Console.ReadLine());
 for (int i = 1; i <= n; i++) if (IsPrime(i)) Console.Write(i + " ");
@@ -89,7 +117,7 @@ bool IsPrime(int n)
 
 == Перевантаження і значення за замовчуванням
 
-### likuvannia | Лікування
+### likuvannia | Healing
 Напиши `static class Healer` з методом `Heal(int hp, int amount = 10, int max = 100)`. Він повертає нове здоров'я, але не більше за `max`.
 --- main
 Console.WriteLine(Healer.Heal(50));
@@ -106,6 +134,14 @@ static class Healer
 {
 
 }
+--- hint
+static class Healer
+{
+    public static int Heal(int hp, int amount = 10, int max = 100)
+    {
+        return менше з двох: нове здоров'я чи max;
+    }
+}
 --- sol
 static class Healer
 {
@@ -119,7 +155,7 @@ Console.WriteLine(Healer.Heal(0, 0));
 Console.WriteLine(Healer.Heal(100, 1));
 Console.WriteLine(Healer.Heal(1, 500, 300));
 
-### ploshcha | Площа для різних фігур
+### ploshcha | Area of Any Shape
 Напиши `static class Area` з трьома методами на ім'я `Of`:
 - `Of(double r)` площа круга, `Math.PI * r * r`
 - `Of(double a, double b)` площа прямокутника
@@ -139,6 +175,17 @@ static class Area
 {
 
 }
+--- hint
+static class Area
+{
+    public static double Of(double r) => ...;
+    public static double Of(double a, double b) => ...;
+    public static double Of(double a, double b, double c)
+    {
+        p = півпериметр
+        return корінь з p * (p - a) * (p - b) * (p - c);   // Math.Sqrt
+    }
+}
 --- sol
 static class Area
 {
@@ -153,7 +200,7 @@ static class Area
 --- tests
 Console.WriteLine(Area.Of(10).ToString("F1") + " " + Area.Of(0.5, 4).ToString("F1") + " " + Area.Of(5, 5, 6).ToString("F1"));
 
-### params | Скільки завгодно чисел
+### params | Any Number of Numbers
 need: params
 Напиши `static class Calc` з методом `Average(params double[] values)`, який повертає середнє. Якщо не передали нічого, повертає 0.
 --- main
@@ -168,6 +215,16 @@ Console.WriteLine(Calc.Average());
 static class Calc
 {
 
+}
+--- hint
+static class Calc
+{
+    public static double Average(params double[] values)
+    {
+        if (масив порожній) return 0;
+        foreach ... додати до суми
+        return сума / кількість;
+    }
 }
 --- sol
 static class Calc
@@ -186,7 +243,7 @@ Console.WriteLine(Calc.Average(-1, 1, 0.5, 0.5));
 
 == ref і out
 
-### swap | Обмін через ref
+### swap | Swap with ref
 need: ref
 Напиши `static class Util` з методом `Swap(ref int a, ref int b)`, який міняє значення двох змінних місцями.
 --- main
@@ -199,6 +256,14 @@ Console.WriteLine($"{x} {y}");
 static class Util
 {
 
+}
+--- hint
+static class Util
+{
+    public static void Swap(ref int a, ref int b)
+    {
+        обмін через третю змінну
+    }
 }
 --- sol
 static class Util
@@ -215,7 +280,7 @@ int x = -1, y = 0; Util.Swap(ref x, ref y); Util.Swap(ref x, ref y); Console.Wri
 ===
 int[] a = { 1, 2, 3 }; Util.Swap(ref a[0], ref a[2]); Console.WriteLine(string.Join(" ", a));
 
-### rozbir | Розбір координат
+### rozbir | Parse Coordinates
 need: out
 Напиши `static class Parser` з методом `TryPoint(string text, out int x, out int y)`. Текст виглядає як `3,7`. Якщо він правильний, метод записує числа в `x` і `y` та повертає `true`. Якщо ні, обидва стають 0 і повертається `false`. Падати метод не повинен.
 --- main
@@ -228,6 +293,19 @@ False 0 0
 static class Parser
 {
 
+}
+--- hint
+public static bool TryPoint(string text, out int x, out int y)
+{
+    x = 0; y = 0;                      // out треба записати завжди
+    розбити за комою
+    if (шматків не два) return false;
+    if (int.TryParse(...) && int.TryParse(...))
+    {
+        записати x і y
+        return true;
+    }
+    return false;
 }
 --- sol
 static class Parser
@@ -258,7 +336,7 @@ Console.WriteLine(Parser.TryPoint("1,2,3", out int x, out int y) + $" {x} {y}");
 
 == Рекурсія
 
-### faktorial | Факторіал
+### faktorial | Factorial
 need: рекурсія
 ban: цикл
 Факторіал `n` це добуток чисел від 1 до `n`, а для 0 він дорівнює 1. Напиши метод, що рахує його рекурсією, без циклів. Зчитай `n` (до 20) і виведи результат. У `int` велике не влізе, візьми `long`.
@@ -266,6 +344,12 @@ ban: цикл
 5
 --- out
 120
+--- hint
+long Fact(int n)
+{
+    if (n уже 0 або 1) return 1;       // зупинка
+    return n * факторіал меншого числа;
+}
 --- sol
 int n = int.Parse(Console.ReadLine());
 Console.WriteLine(Fact(n));
@@ -284,7 +368,7 @@ long Fact(int n)
 ===
 13
 
-### suma-tsyfr | Сума цифр
+### suma-tsyfr | Digit Sum
 need: рекурсія
 ban: цикл
 Напиши рекурсивний метод, який рахує суму цифр невід'ємного числа. Остання цифра це `n % 10`, решта числа `n / 10`.
@@ -292,6 +376,12 @@ ban: цикл
 2026
 --- out
 10
+--- hint
+int Sum(int n)
+{
+    if (лишилася одна цифра) return n;
+    return остання цифра + Sum(решта числа);
+}
 --- sol
 int n = int.Parse(Console.ReadLine());
 Console.WriteLine(Sum(n));
@@ -310,7 +400,7 @@ int Sum(int n)
 ===
 100
 
-### zalyvka | Заливка кімнати
+### zalyvka | Flood Fill
 need: рекурсія
 У першому рядку `h`, далі `h` рядків мапи: `#` стіна, `.` підлога. Вода ллється з лівої верхньої клітинки (там завжди підлога) і тече вгору, вниз, вліво і вправо, але не крізь стіни. Виведи, скільки клітинок зайняла вода.
 Зроби рекурсивний метод `Fill(x, y)`.
@@ -321,6 +411,14 @@ need: рекурсія
 ...#
 --- out
 6
+--- hint
+int Fill(int x, int y)
+{
+    if (за межами мапи) return 0;
+    if (не підлога) return 0;
+    позначити клітинку залитою
+    return 1 + Fill(праворуч) + Fill(ліворуч) + Fill(вниз) + Fill(вгору);
+}
 --- sol
 int h = int.Parse(Console.ReadLine());
 char[][] map = new char[h][];
@@ -354,7 +452,7 @@ int Fill(int x, int y)
 
 == Подумати
 
-### vezhi | Ханойські вежі
+### vezhi | Tower of Hanoi
 tag: олімп
 need: рекурсія
 На стрижні 1 лежить `n` дисків, більший завжди внизу. Перенеси всі на стрижень 3: за хід можна взяти один верхній диск, і більший не можна класти на менший.
@@ -366,6 +464,15 @@ need: рекурсія
 1 -> 3
 2 -> 3
 Ходів: 3
+--- hint
+void Move(int count, int from, int to)
+{
+    if (count == 0) return;
+    int other = третій стрижень;       // сума номерів завжди 6
+    Move(count - 1, звідки, на третій);
+    вивести хід, порахувати його
+    Move(count - 1, з третього, куди);
+}
 --- sol
 int n = int.Parse(Console.ReadLine());
 int moves = 0;

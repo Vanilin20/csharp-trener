@@ -1,0 +1,63 @@
+== try і catch
+Небезпечний код кладуть у `try`. Якщо стається виняток, виконання стрибає в `catch` з відповідним типом. `finally` виконується завжди, з помилкою чи без.
+- `FormatException` текст не схожий на число
+- `DivideByZeroException` ділення на нуль
+- `IndexOutOfRangeException` немає такого номера
+- `OverflowException` число завелике
+--- code
+try
+{
+    int[] a = { 1, 2 };
+    Console.WriteLine(a[5]);
+    Console.WriteLine("сюди не дійде");
+}
+catch (IndexOutOfRangeException)
+{
+    Console.WriteLine("немає такого місця");
+}
+finally
+{
+    Console.WriteLine("кінець");
+}
+---
+Коли потрібен текст помилки, винятку дають назву. `when` додає ще одну умову.
+--- code
+try { int.Parse("сім"); }
+catch (Exception e) when (e is FormatException || e is OverflowException)
+{
+    Console.WriteLine(e.GetType().Name);
+}
+
+== throw
+`throw new ...` зупиняє метод і кидає помилку тому, хто його викликав. Свій тип винятку це клас, що успадковує `Exception`, а текст передають у `base(...)`.
+--- code
+try { SetAge(-1); }
+catch (ArgumentException e) { Console.WriteLine(e.Message); }
+
+try { throw new TooHotException(120); }
+catch (TooHotException e) { Console.WriteLine($"{e.Message} / {e.Degrees}"); }
+
+void SetAge(int age)
+{
+    if (age < 0) throw new ArgumentException("вік не може бути від'ємним");
+}
+class TooHotException : Exception
+{
+    public int Degrees { get; }
+    public TooHotException(int d) : base($"Перегрів: {d}") { Degrees = d; }
+}
+
+== null
+`null` означає «нічого немає». Крапка після `null` кидає виняток, а `?.` спокійно дає `null`. `??` підставляє запасне значення.
+--- code
+string s = null;
+Console.WriteLine(s?.Length == null);
+Console.WriteLine(s ?? "порожньо");
+Console.WriteLine(s?.ToUpper() ?? "нема чого збільшувати");
+---
+Звичайне число не буває `null`, а з `?` після типу буває. Чи є там щось, каже `HasValue`, саме число лежить у `Value`.
+--- code
+int? score = null;
+Console.WriteLine(score.HasValue);
+score = 12;
+Console.WriteLine(score.Value + 1);

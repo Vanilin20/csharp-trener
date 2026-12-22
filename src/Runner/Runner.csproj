@@ -13,6 +13,8 @@
     <TrimMode>partial</TrimMode>
     <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- Тексти винятків .NET справжні, а не ключі. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
     <WasmFingerprintAssets>false</WasmFingerprintAssets>
     <CompressionEnabled>false</CompressionEnabled>
     <NoWarn>CS0436;IL2026;IL2104</NoWarn>

@@ -2,7 +2,7 @@
 
 == Рух і Update
 
-### u-move | Вічний рух
+### u-move | Move Forever
 unity
 need: Update, deltaTime
 Скрипт `Mover` рухає об'єкт праворуч (вісь X) зі швидкістю `speed` одиниць на секунду. Поле `speed` публічне, за замовчуванням 2.
@@ -25,6 +25,16 @@ public class Mover : MonoBehaviour
 {
 
 }
+--- hint
+public class Mover : MonoBehaviour
+{
+    public float speed = 2f;
+
+    void Update()
+    {
+        transform.position += напрям * швидкість * Time.deltaTime;
+    }
+}
 --- sol
 using UnityEngine;
 
@@ -40,7 +50,7 @@ public class Mover : MonoBehaviour
 --- tests
 var g = Sim.Make("а", 5, 1, -3); g.AddComponent<Mover>().speed = -10; Sim.Seconds(0.5f); Console.WriteLine(g.transform.position);
 
-### u-patrol | Патруль
+### u-patrol | Patrol
 unity
 need: Update
 Скрипт `Patrol` ходить по осі X туди й назад між `left` і `right` (публічні `float`, за замовчуванням -2 і 2) зі швидкістю `speed` = 1. Спочатку йде праворуч. Дійшовши до межі, розвертається; за межу не виходить.
@@ -56,6 +66,17 @@ using UnityEngine;
 public class Patrol : MonoBehaviour
 {
 
+}
+--- hint
+поля: left, right, speed і напрям (1 або -1)
+
+void Update()
+{
+    Vector3 p = transform.position;
+    p.x += напрям * speed * Time.deltaTime;
+    if (дійшов праворуч) { поставити на межу; напрям = -1; }
+    if (дійшов ліворуч) { поставити на межу; напрям = 1; }
+    transform.position = p;
 }
 --- sol
 using UnityEngine;
@@ -79,7 +100,7 @@ public class Patrol : MonoBehaviour
 --- tests
 var g = Sim.Make("а"); var p = g.AddComponent<Patrol>(); p.left = 0; p.right = 1; p.speed = 5; float max = -9, min = 9; for (int i = 0; i < 50; i++) { Sim.Step(1, 0.05f); max = Mathf.Max(max, g.transform.position.x); min = Mathf.Min(min, g.transform.position.x); } Console.WriteLine(max.ToString("F1") + " " + min.ToString("F1"));
 
-### u-follow | Іди за ціллю
+### u-follow | Follow the Target
 unity
 need: MoveTowards
 Скрипт `Follow` з публічними `Transform target`, `float speed` = 3 і `float stop` = 1. Щокадру рухається до цілі через `Vector3.MoveTowards`, але коли до неї `stop` або ближче, стоїть. Якщо цілі немає, нічого не робить і не падає.
@@ -105,6 +126,13 @@ public class Follow : MonoBehaviour
 {
 
 }
+--- hint
+void Update()
+{
+    if (цілі немає) return;
+    if (Vector3.Distance(я, ціль) не більше stop) return;
+    transform.position = Vector3.MoveTowards(я, ціль, крок за кадр);
+}
 --- sol
 using UnityEngine;
 
@@ -126,7 +154,7 @@ var a = Sim.Make("а"); var t = Sim.Make("б", 0, 0, 0.5f); a.AddComponent<Follo
 
 == Клавіатура
 
-### u-wasd | Керування WASD
+### u-wasd | WASD Controls
 unity
 need: GetAxisRaw
 Скрипт `Player` рухає об'єкт по X (`Horizontal`) і Z (`Vertical`) зі швидкістю `speed` = 5 через `Input.GetAxisRaw`. По діагоналі гравець не має бути швидшим: нормалізуй напрям.
@@ -150,6 +178,12 @@ public class Player : MonoBehaviour
 {
 
 }
+--- hint
+void Update()
+{
+    Vector3 dir = new Vector3(Input.GetAxisRaw("Horizontal"), 0, Input.GetAxisRaw("Vertical"));
+    transform.position += dir.normalized * ...;
+}
 --- sol
 using UnityEngine;
 
@@ -166,7 +200,7 @@ public class Player : MonoBehaviour
 --- tests
 var p = Sim.Make("а"); p.AddComponent<Player>(); Sim.Seconds(1); Sim.Hold(KeyCode.S); Sim.Hold(KeyCode.A); Sim.Seconds(1); Sim.Release(KeyCode.A); Sim.Seconds(1); Console.WriteLine(p.transform.position);
 
-### u-jump | Стрибок лише з землі
+### u-jump | Grounded Jump
 unity
 need: GetKeyDown, Rigidbody
 Скрипт `Jumper`: на `Space` штовхає `Rigidbody` вгору через `AddForce(..., ForceMode.Impulse)` із силою `force` = 5. Стрибати можна лише коли стоїш на землі. Землю визначай у `OnCollisionEnter`: якщо об'єкт має тег `Ground`, гравець приземлився. Спочатку він у повітрі.
@@ -196,6 +230,23 @@ using UnityEngine;
 public class Jumper : MonoBehaviour
 {
 
+}
+--- hint
+Rigidbody body;
+bool grounded;
+
+void Start() { body = GetComponent<Rigidbody>(); }
+void Update()
+{
+    if (на землі && Input.GetKeyDown(KeyCode.Space))
+    {
+        body.AddForce(вгору * force, ForceMode.Impulse);
+        уже не на землі
+    }
+}
+void OnCollisionEnter(Collision c)
+{
+    if (c.gameObject.CompareTag("Ground")) ...
 }
 --- sol
 using UnityEngine;
@@ -228,7 +279,7 @@ public class Jumper : MonoBehaviour
 --- tests
 var p = Sim.Make("а"); var b = p.AddComponent<Rigidbody>(); b.useGravity = false; p.AddComponent<Jumper>(); Sim.Step(); var wall = Sim.Make("стіна"); Sim.Hit(p, wall); Sim.Press(KeyCode.Space); Console.WriteLine(b.linearVelocity.y); wall.tag = "Ground"; Sim.Hit(p, wall); Sim.Press(KeyCode.Space); Sim.Hit(p, wall); Sim.Press(KeyCode.Space); Console.WriteLine(b.linearVelocity.y);
 
-### u-toggle | Пауза
+### u-toggle | Pause
 unity
 need: GetKeyDown, timeScale
 Скрипт `PauseMenu`: клавіша `Escape` ставить гру на паузу (`Time.timeScale` = 0) і знімає з неї (1). Публічне поле `GameObject menu` показуй під час паузи через `SetActive`, а на старті гри сховай.
@@ -251,6 +302,18 @@ using UnityEngine;
 public class PauseMenu : MonoBehaviour
 {
 
+}
+--- hint
+public GameObject menu;
+bool paused;
+
+void Start() { сховати menu }
+void Update()
+{
+    if (!Input.GetKeyDown(KeyCode.Escape)) return;
+    перемкнути paused
+    Time.timeScale = paused ? 0 : 1;
+    menu.SetActive(...);
 }
 --- sol
 using UnityEngine;
@@ -278,7 +341,7 @@ var menu = Sim.Make("м"); Sim.Make("г").AddComponent<PauseMenu>().menu = menu;
 
 == Час і таймери
 
-### u-timer | Бомба з таймером
+### u-timer | Time Bomb
 unity
 need: deltaTime, Destroy
 Скрипт `Bomb` з публічним полем `fuse` = 3 (секунди). Коли час вийшов, пише `Debug.Log("Бум!")` і знищує свій об'єкт. Без корутин та `Invoke`: порахуй час сам.
@@ -300,6 +363,16 @@ public class Bomb : MonoBehaviour
 {
 
 }
+--- hint
+public float fuse = 3f;
+
+void Update()
+{
+    fuse зменшити на Time.deltaTime
+    if (ще рано) return;
+    Debug.Log(...);
+    Destroy(gameObject);
+}
 --- sol
 using UnityEngine;
 
@@ -318,7 +391,7 @@ public class Bomb : MonoBehaviour
 --- tests
 Sim.Make("Бомба").AddComponent<Bomb>().fuse = 0.5f; Sim.Make("Бомба").AddComponent<Bomb>(); Sim.Seconds(1); Console.WriteLine(Sim.Count("Бомба"));
 
-### u-regen | Відновлення після бою
+### u-regen | Regen after Combat
 unity
 need: Update
 Скрипт `Regen`: публічні `hp` = 100 і `max` = 100 (`float`), `delay` = 2, `rate` = 10. Метод `Hit(float damage)` знімає здоров'я. Якщо `delay` секунд не було удару, здоров'я росте на `rate` за секунду, але не вище за `max`.
@@ -339,6 +412,15 @@ using UnityEngine;
 public class Regen : MonoBehaviour
 {
 
+}
+--- hint
+поля з умови і float скільки часу спокійно
+
+public void Hit(float damage) { відняти; спокій = 0 }
+void Update()
+{
+    спокій += Time.deltaTime;
+    if (спокій не менший за delay) hp росте, але не вище max   // Mathf.Min
 }
 --- sol
 using UnityEngine;
@@ -368,7 +450,7 @@ var r = Sim.Make("а").AddComponent<Regen>(); Sim.Step(); r.Hit(90); for (int i 
 
 == Компоненти
 
-### u-health | Здоров'я і смужка
+### u-health | Health and Bar
 unity
 need: GetComponent
 Скрипт `Health`: `public int max = 100`, властивість `Current` (ззовні лише читається), у `Awake` дорівнює `max`; метод `Damage(int n)` не опускає нижче 0.
@@ -398,6 +480,24 @@ public class Health : MonoBehaviour
 public class HealthBar : MonoBehaviour
 {
 
+}
+--- hint
+public class Health : MonoBehaviour
+{
+    public int max = 100;
+    public int Current { get; private set; }
+    void Awake() { ... }
+    public void Damage(int n) { ... }        // Mathf.Max
+}
+public class HealthBar : MonoBehaviour
+{
+    void Start() { дістати Health через GetComponent }
+    void Update()
+    {
+        Vector3 s = transform.localScale;
+        s.x = частка здоров'я;               // (float), інакше буде 0
+        transform.localScale = s;
+    }
 }
 --- sol
 using UnityEngine;
@@ -437,7 +537,7 @@ public class HealthBar : MonoBehaviour
 --- tests
 var g = Sim.Make("а"); var h = g.AddComponent<Health>(); Console.WriteLine(h.Current); g.transform.localScale = new Vector3(1, 2, 3); g.AddComponent<HealthBar>(); h.Damage(50); Sim.Step(2); Console.WriteLine(g.transform.localScale);
 
-### u-serialize | Налаштування в інспекторі
+### u-serialize | Inspector Settings
 unity
 need: SerializeField, private
 Скрипт `Spinner` крутить об'єкт навколо осі Y через `transform.Rotate`. Швидкість у градусах за секунду лежить у полі `degrees`, яке `private`, але видиме в інспекторі завдяки `[SerializeField]`. За замовчуванням 90.
@@ -460,6 +560,16 @@ public class Spinner : MonoBehaviour
 {
 
 }
+--- hint
+public class Spinner : MonoBehaviour
+{
+    [SerializeField] private float degrees = 90f;
+
+    void Update()
+    {
+        transform.Rotate(0, кут за кадр, 0);
+    }
+}
 --- sol
 using UnityEngine;
 
@@ -475,7 +585,7 @@ public class Spinner : MonoBehaviour
 --- tests
 var g = Sim.Make("а"); Sim.Set(g.AddComponent<Spinner>(), "degrees", 10f); Sim.Seconds(3); Console.WriteLine(g.transform.eulerAngles.y.ToString("F0")); Console.WriteLine(typeof(Spinner).GetField("degrees") == null ? "поле приватне" : "поле публічне");
 
-### u-find | Знайди найближчу їжу
+### u-find | Find Nearest Food
 unity
 need: FindGameObjectsWithTag
 Скрипт `Scout` з методом `GameObject Nearest()`: серед об'єктів із тегом `Food` повертає найближчий до себе, а якщо їжі немає, `null`.
@@ -495,6 +605,18 @@ using UnityEngine;
 public class Scout : MonoBehaviour
 {
 
+}
+--- hint
+public GameObject Nearest()
+{
+    GameObject best = null;
+    float min = Mathf.Infinity;
+    foreach (GameObject food in GameObject.FindGameObjectsWithTag("Food"))
+    {
+        відстань до food
+        if (менша за min) запам'ятати обидва
+    }
+    return best;
 }
 --- sol
 using UnityEngine;
@@ -518,7 +640,7 @@ var s = Sim.Make("а").AddComponent<Scout>(); var a = Sim.Make("далека", 0
 
 == Зіткнення
 
-### u-coin | Збирай монети
+### u-coin | Collect Coins
 unity
 need: OnTriggerEnter, CompareTag
 Скрипт `Collector` на гравці має властивість `Coins`. Коли гравець входить у тригер об'єкта з тегом `Coin`, рахунок росте на 1, а монета зникає. Інші об'єкти не чіпає.
@@ -542,6 +664,15 @@ public class Collector : MonoBehaviour
 {
 
 }
+--- hint
+public int Coins { get; private set; }
+
+void OnTriggerEnter(Collider other)
+{
+    if (!other.CompareTag("Coin")) return;
+    рахунок більше на 1
+    Destroy(об'єкт монети);
+}
 --- sol
 using UnityEngine;
 
@@ -559,7 +690,7 @@ public class Collector : MonoBehaviour
 --- tests
 var p = Sim.Make("а"); var c = p.AddComponent<Collector>(); for (int i = 0; i < 4; i++) { var m = Sim.Make("м"); m.tag = "Coin"; Sim.Trigger(m, p); Sim.Step(); } Console.WriteLine(c.Coins + " " + Sim.Count("м"));
 
-### u-damage-zone | Лава
+### u-damage-zone | Lava
 unity
 need: OnTriggerEnter, OnTriggerExit
 Скрипт `Lava` з полем `damagePerSecond` = 20. Поки в лаві є об'єкт зі скриптом `Health`, він щосекунди втрачає стільки здоров'я. Вийшов, і втрати припинилися. `Health` уже написано. Об'єкти без `Health` лаву не цікавлять.
@@ -588,6 +719,15 @@ public class Health : MonoBehaviour
 public class Lava : MonoBehaviour
 {
 
+}
+--- hint
+readonly List<Health> inside = new List<Health>();
+
+void OnTriggerEnter(Collider other) { якщо є Health, додати в список }
+void OnTriggerExit(Collider other) { прибрати зі списку }
+void Update()
+{
+    foreach (Health h in inside) зняти damagePerSecond * Time.deltaTime
 }
 --- sol
 using UnityEngine;
@@ -625,7 +765,7 @@ var lava = Sim.Make("л"); lava.AddComponent<Lava>(); var a = Sim.Make("а").Add
 
 == Створення об'єктів
 
-### u-spawner | Генератор мурах
+### u-spawner | Ant Spawner
 unity
 need: Instantiate
 Скрипт `Spawner`: публічні `GameObject prefab`, `float interval` = 2, `int limit` = 3. Кожні `interval` секунд створює копію префаба у своїй позиції, але всього не більше ніж `limit`.
@@ -648,6 +788,19 @@ using UnityEngine;
 public class Spawner : MonoBehaviour
 {
 
+}
+--- hint
+float таймер;
+int створено;
+
+void Update()
+{
+    if (ліміт вичерпано) return;
+    таймер += Time.deltaTime;
+    if (ще рано) return;
+    таймер -= interval;
+    Instantiate(prefab, transform.position, Quaternion.identity);
+    порахувати
 }
 --- sol
 using UnityEngine;
@@ -673,7 +826,7 @@ public class Spawner : MonoBehaviour
 --- tests
 var s = Sim.Make("г").AddComponent<Spawner>(); s.prefab = Sim.Make("п"); s.interval = 0.5f; s.limit = 10; Sim.Seconds(2.7f, 0.02f); Console.WriteLine(Sim.Count("п(Clone)")); Sim.Seconds(10); Console.WriteLine(Sim.Count("п(Clone)"));
 
-### u-shoot | Стрільба з перезарядкою
+### u-shoot | Shoot with Reload
 unity
 need: Instantiate, GetKey, Destroy
 Скрипт `Gun`: публічні `GameObject bullet` і `float cooldown` = 0.5. Поки тримають `Space`, стріляє: створює кулю у своїй позиції зі своїм поворотом, але не частіше ніж раз на `cooldown`. Перший постріл одразу. Кожна куля сама зникає через 2 секунди: у `Destroy` є другий параметр.
@@ -700,6 +853,17 @@ public class Gun : MonoBehaviour
 {
 
 }
+--- hint
+float лишилося;
+
+void Update()
+{
+    лишилося -= Time.deltaTime;
+    if (!Input.GetKey(KeyCode.Space) || ще рано) return;
+    лишилося = cooldown;
+    GameObject b = Instantiate(що, де, з яким поворотом);
+    Destroy(b, через скільки);
+}
 --- sol
 using UnityEngine;
 
@@ -721,7 +885,7 @@ public class Gun : MonoBehaviour
 --- tests
 var g = Sim.Make("г", 1, 2, 3).AddComponent<Gun>(); g.transform.eulerAngles = new Vector3(0, 90, 0); g.bullet = Sim.Make("к"); Sim.Step(); Console.WriteLine(Sim.Count("к(Clone)")); Sim.Press(KeyCode.Space); var b = GameObject.Find("к(Clone)"); Console.WriteLine(b.transform.position + " " + b.transform.eulerAngles);
 
-### u-pool | Пул куль
+### u-pool | Bullet Pool
 unity
 need: SetActive
 Створювати й знищувати кулі щоразу дорого. Скрипт `BulletPool` з публічними `GameObject prefab` і `int size` = 3 у `Start` створює `size` вимкнених копій. Метод `GameObject Get()` вмикає і повертає першу вимкнену, а якщо всі зайняті, повертає `null`. Повернути кулю в пул означає просто вимкнути її.
@@ -744,6 +908,19 @@ using UnityEngine;
 public class BulletPool : MonoBehaviour
 {
 
+}
+--- hint
+readonly List<GameObject> items = ...;
+
+void Start()
+{
+    for (size разів) створити копію, SetActive(false), додати в список
+}
+public GameObject Get()
+{
+    foreach (GameObject g in items)
+        if (вимкнена) { увімкнути; return g; }     // activeSelf
+    return null;
 }
 --- sol
 using UnityEngine;
@@ -781,7 +958,7 @@ var pool = Sim.Make("п").AddComponent<BulletPool>(); pool.prefab = Sim.Make("к
 
 == Корутини
 
-### u-coroutine | Хвилі ворогів
+### u-coroutine | Enemy Waves
 unity
 need: IEnumerator, WaitForSeconds, StartCoroutine
 Скрипт `Waves` з полем `waves` = 3. На старті запускає корутину: пише `Хвиля 1`, чекає 2 секунди, пише `Хвиля 2` і так далі, а через 2 секунди після останньої `Перемога`.
@@ -806,6 +983,19 @@ using System.Collections;
 public class Waves : MonoBehaviour
 {
 
+}
+--- hint
+using System.Collections;
+
+void Start() { StartCoroutine(Run()); }
+IEnumerator Run()
+{
+    for (кожна хвиля)
+    {
+        Debug.Log(...);
+        yield return new WaitForSeconds(2f);
+    }
+    Debug.Log("Перемога");
 }
 --- sol
 using UnityEngine;
@@ -833,7 +1023,7 @@ public class Waves : MonoBehaviour
 --- tests
 Sim.Make("а").AddComponent<Waves>().waves = 1; Sim.Seconds(1); Console.WriteLine("ще ні"); Sim.Seconds(2);
 
-### u-fade | Плавний рух корутиною
+### u-fade | Smooth Move Coroutine
 unity
 need: IEnumerator, Lerp
 Скрипт `Elevator` з методом `Go(Vector3 to, float seconds)`: плавно везе об'єкт з поточної позиції в `to` за вказаний час через `Vector3.Lerp` у корутині (`yield return null` чекає один кадр). Якщо `Go` викликали знову, стару поїздку скасуй. Наприкінці позиція точно дорівнює `to`.
@@ -856,6 +1046,24 @@ using System.Collections;
 public class Elevator : MonoBehaviour
 {
 
+}
+--- hint
+Coroutine ride;
+
+public void Go(Vector3 to, float seconds)
+{
+    if (вже їде) StopCoroutine(ride);
+    ride = StartCoroutine(Ride(to, seconds));
+}
+IEnumerator Ride(Vector3 to, float seconds)
+{
+    запам'ятати, звідки їдемо
+    for (float t = 0; t < seconds; t += Time.deltaTime)
+    {
+        transform.position = Vector3.Lerp(звідки, to, частка часу);
+        yield return null;
+    }
+    поставити рівно в to
 }
 --- sol
 using UnityEngine;
@@ -887,7 +1095,7 @@ var g = Sim.Make("а"); var e = g.AddComponent<Elevator>(); Sim.Step(); e.Go(new
 
 == Події та дані
 
-### u-event | Герой нічого не знає про інтерфейс
+### u-event | Hero Knows Nothing about UI
 unity
 need: event
 `Hero` має метод `AddGold(int n)`, властивість `Gold` і подію `event Action<int> GoldChanged` (передає нову суму). `GoldText` має публічне поле `Hero hero` і властивість `Text`. Він підписується в `OnEnable`, відписується в `OnDisable` і оновлює `Text` на `Золото: N`. `Hero` не згадує `GoldText` ніде.
@@ -918,6 +1126,21 @@ public class Hero : MonoBehaviour
 public class GoldText : MonoBehaviour
 {
 
+}
+--- hint
+public class Hero : MonoBehaviour
+{
+    public int Gold { get; private set; }
+    public event Action<int> GoldChanged;
+    public void AddGold(int n) { додати; GoldChanged?.Invoke(...); }
+}
+public class GoldText : MonoBehaviour
+{
+    public Hero hero;
+    public string Text { get; private set; }
+    void OnEnable() { hero.GoldChanged += Show; }
+    void OnDisable() { hero.GoldChanged -= Show; }
+    void Show(int gold) { ... }
 }
 --- sol
 using UnityEngine;
@@ -958,7 +1181,7 @@ public class GoldText : MonoBehaviour
 --- tests
 var h = Sim.Make("а").AddComponent<Hero>(); h.AddGold(3); Console.WriteLine(h.Gold);
 
-### u-scriptable | Дані окремо від коду
+### u-scriptable | Data Apart from Code
 unity
 need: ScriptableObject
 `AntData : ScriptableObject` з полями `title`, `speed` (`float`), `hp` (`int`) і атрибутом `[CreateAssetMenu]`. Скрипт `Ant` з полем `AntData data` у `Start` бере звідти здоров'я у власну властивість `Hp`, а метод `Hit(int n)` зменшує лише `Hp` цієї мурахи. Спільні дані змінювати не можна: з них живуть усі мурахи цього виду.
@@ -984,6 +1207,17 @@ public class AntData : ScriptableObject
 public class Ant : MonoBehaviour
 {
 
+}
+--- hint
+[CreateAssetMenu]
+public class AntData : ScriptableObject { три публічні поля }
+
+public class Ant : MonoBehaviour
+{
+    public AntData data;
+    public int Hp { get; private set; }
+    void Start() { взяти здоров'я з data }
+    public void Hit(int n) { міняти лише Hp }
 }
 --- sol
 using UnityEngine;
@@ -1016,7 +1250,7 @@ var d = ScriptableObject.CreateInstance<AntData>(); d.hp = 1; d.speed = 0.5f; va
 
 == Подумати
 
-### u-formation | Колона за лідером
+### u-formation | Follow the Leader
 tag: олімп
 unity
 Мурахи йдуть слід у слід. Скрипт `Tail` на мурасі має поля `Transform leader` і `int delay` = 5 (кадрів). Мураха щокадру стає туди, де лідер був рівно `delay` кадрів тому. Перші `delay` кадрів вона стоїть на місці.
@@ -1046,6 +1280,15 @@ public class Tail : MonoBehaviour
 {
 
 }
+--- hint
+readonly Queue<Vector3> path = new Queue<Vector3>();
+
+void Update()
+{
+    path.Enqueue(де зараз лідер);
+    if (у черзі більше ніж delay точок)
+        transform.position = path.Dequeue();
+}
 --- sol
 using UnityEngine;
 using System.Collections.Generic;
@@ -1065,7 +1308,7 @@ public class Tail : MonoBehaviour
 --- tests
 var l = Sim.Make("л"); var a = Sim.Make("а"); var b = Sim.Make("б"); var ta = a.AddComponent<Tail>(); ta.leader = l.transform; var tb = b.AddComponent<Tail>(); tb.leader = a.transform; ta.delay = tb.delay = 3; for (int i = 1; i <= 20; i++) { l.transform.position = new Vector3(Mathf.PingPong(i, 5), 0, i); Sim.Step(); } Console.WriteLine(a.transform.position + " " + b.transform.position);
 
-### u-fsm | Проєкт: мураха-робітниця, крок 1
+### u-fsm | Project: Worker Ant, Step 1
 tag: проєкт
 unity
 need: enum, switch
@@ -1093,6 +1336,26 @@ using UnityEngine;
 public class Worker : MonoBehaviour
 {
 
+}
+--- hint
+public enum State { ToFood, ToNest }
+
+void Update()
+{
+    switch (state)
+    {
+        case State.ToFood:
+            if (Walk(їжа)) змінити стан
+            break;
+        case State.ToNest:
+            if (Walk(гніздо)) { порахувати; змінити стан }
+            break;
+    }
+}
+bool Walk(Vector3 to)
+{
+    MoveTowards
+    return чи вже поруч;
 }
 --- sol
 using UnityEngine;
@@ -1133,7 +1396,7 @@ public class Worker : MonoBehaviour
 --- tests
 var w = Sim.Make("а").AddComponent<Worker>(); w.nest = Sim.Make("г", 0, 0, 0).transform; w.food = Sim.Make("ї", 0, 0, 1).transform; w.speed = 10; Sim.Seconds(30); Console.WriteLine(w.Delivered > 50); w.food = null; Console.WriteLine(w.state == Worker.State.ToFood || w.state == Worker.State.ToNest);
 
-### u-colony | Проєкт: колонія, крок 2
+### u-colony | Project: Colony, Step 2
 tag: проєкт
 unity
 from: u-fsm
@@ -1158,6 +1421,26 @@ Console.WriteLine(c.Workers > 5);
 1 0
 3 1
 True
+--- hint
+Worker: нове поле Colony; донесла їжу, викликає colony.AddFood(1)
+
+public class Colony : MonoBehaviour
+{
+    readonly List<Worker> workers = ...;
+
+    void Start() { Spawn(); }
+    public void AddFood(int n)
+    {
+        додати
+        while (вистачає на робітницю) { відняти ціну; Spawn(); }
+    }
+    void Spawn()
+    {
+        Instantiate, GetComponent<Worker>()
+        заповнити food, nest, colony
+        увімкнути, додати в список
+    }
+}
 --- sol
 using UnityEngine;
 using System.Collections.Generic;

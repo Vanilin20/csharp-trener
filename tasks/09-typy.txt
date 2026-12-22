@@ -2,7 +2,7 @@
 
 == enum
 
-### stan-enum | Стани мурахи
+### stan-enum | Ant States
 need: enum, switch
 Оголоси `enum AntState` зі значеннями `Idle`, `Walk`, `Carry`, `Attack`. Напиши `static class AntText` з методом `Describe(AntState state)`, що повертає `стоїть`, `йде`, `несе`, `б'ється`.
 --- main
@@ -23,6 +23,21 @@ static class AntText
 {
 
 }
+--- hint
+enum AntState { чотири назви через кому }
+
+static class AntText
+{
+    public static string Describe(AntState state)
+    {
+        switch (state)
+        {
+            case AntState.Walk: return ...;
+            ...
+            default: return ...;
+        }
+    }
+}
 --- sol
 enum AntState { Idle, Walk, Carry, Attack }
 
@@ -42,7 +57,7 @@ static class AntText
 --- tests
 Console.WriteLine(string.Join(" ", Enum.GetValues<AntState>().Select(AntText.Describe)));
 
-### svitlofor | Поворот наступного
+### svitlofor | Next Turn
 need: enum
 Оголоси `enum Direction { North, East, South, West }` і `static class Compass` з методами `Right(Direction d)` (поворот на 90° праворуч) та `Opposite(Direction d)`.
 Спробуй без `switch`: `enum` можна перетворити на число і назад.
@@ -62,6 +77,15 @@ static class Compass
 {
 
 }
+--- hint
+enum Direction { ... }
+
+static class Compass
+{
+    // enum -> число -> додати -> остача від 4 -> enum
+    public static Direction Right(Direction d) => (Direction)(...);
+    public static Direction Opposite(Direction d) => ...;
+}
 --- sol
 enum Direction { North, East, South, West }
 
@@ -75,7 +99,7 @@ foreach (var d in Enum.GetValues<Direction>()) Console.WriteLine($"{d} {Compass.
 
 == struct
 
-### point | Точка на мапі
+### point | Point on the Map
 need: struct
 Напиши `struct Point` з полями `X`, `Y` (цілі), конструктором і методом `Distance(Point other)`: скільки кроків до іншої точки, якщо ходити лише по горизонталі та вертикалі.
 --- main
@@ -92,6 +116,15 @@ Console.WriteLine(a.X);
 struct Point
 {
 
+}
+--- hint
+struct Point
+{
+    public int X;
+    public int Y;
+
+    public Point(int x, int y) { ... }
+    public int Distance(Point other) => різниця по X + різниця по Y;   // Math.Abs
 }
 --- sol
 struct Point
@@ -112,7 +145,7 @@ Console.WriteLine(new Point(0, 0).Distance(new Point(0, 0)) + " " + new Point(-3
 ===
 Point p = default; Console.WriteLine(p.X + p.Y + " " + typeof(Point).IsValueType);
 
-### operatory | Додати вектори
+### operatory | Add Vectors
 need: struct, operator
 Напиши `struct Vec` з полями `X`, `Y` (`double`) і конструктором. Навчи його операцій: `+` і `-` між векторами, `*` між вектором і числом. `ToString()` повертає `(X; Y)`.
 Так само всередині влаштований `Vector3` в Unity.
@@ -128,6 +161,17 @@ Console.WriteLine(pos - speed);
 struct Vec
 {
 
+}
+--- hint
+struct Vec
+{
+    public double X, Y;
+    public Vec(double x, double y) { ... }
+
+    public static Vec operator +(Vec a, Vec b) => new Vec(..., ...);
+    public static Vec operator -(...) => ...;
+    public static Vec operator *(Vec a, double k) => ...;
+    public override string ToString() => ...;
 }
 --- sol
 struct Vec
@@ -151,7 +195,7 @@ Vec v = new Vec(0.5, 0); v += new Vec(0.5, 1); v *= 4; Console.WriteLine(v); Con
 
 == Кортежі
 
-### min-max | Дві відповіді одразу
+### min-max | Two Answers at Once
 Напиши `static class Stats` з методом `MinMax(int[] a)`, що повертає кортеж `(int Min, int Max)`. Масив не порожній. Пройди його один раз.
 ban: Min, Max
 need: return
@@ -167,6 +211,17 @@ Console.WriteLine($"{lo} {hi}");
 static class Stats
 {
 
+}
+--- hint
+public static (int Min, int Max) MinMax(int[] a)
+{
+    обидві змінні починають з першого елемента
+    foreach (int x in a)
+    {
+        if (менше) ...
+        if (більше) ...
+    }
+    return (одне, друге);
 }
 --- sol
 static class Stats
@@ -185,7 +240,7 @@ static class Stats
 --- tests
 var (a, b) = Stats.MinMax(new[] { -5, -9, -1 }); Console.WriteLine(a + " " + b);
 
-### kliuch-kortezh | Світ із клітинок
+### kliuch-kortezh | Tile World
 need: Dictionary
 Напиши клас `World`, що зберігає блоки у `Dictionary<(int, int), string>`:
 - `Set(int x, int y, string block)` ставить блок
@@ -204,6 +259,18 @@ Console.WriteLine(w.Neighbors(1, 0) + " " + w.Neighbors(0, 0));
 class World
 {
 
+}
+--- hint
+class World
+{
+    readonly Dictionary<(int, int), string> blocks = ...;
+
+    public void Set(int x, int y, string block) { blocks[(x, y)] = ...; }
+    public string Get(int x, int y) => TryGetValue ? знайдене : "повітря";
+    public int Neighbors(int x, int y)
+    {
+        чотири перевірки через Get, порахувати не повітря
+    }
 }
 --- sol
 class World
@@ -227,7 +294,7 @@ var w = new World(); foreach (var (x, y) in new[] { (1, 0), (0, 1), (-1, 0), (0,
 
 == record
 
-### record-item | Предмет-запис
+### record-item | Item Record
 need: record
 Оголоси `record Item(string Name, int Price)`. Додай метод `Discount(int percent)`, який повертає новий предмет зі зниженою ціною (ціле число, дріб відкидається), а старий не змінює. Тут зручний вираз `with`.
 --- main
@@ -242,6 +309,11 @@ True
 Item { Name = Меч, Price = 75 }
 --- start
 record Item
+--- hint
+record Item(string Name, int Price)
+{
+    public Item Discount(int percent) => this with { Price = нова ціна };
+}
 --- sol
 record Item(string Name, int Price)
 {
@@ -250,7 +322,7 @@ record Item(string Name, int Price)
 --- tests
 Console.WriteLine(new Item("а", 9).Discount(10).Price + " " + new Item("а", 9).Discount(100).Price + " " + (new Item("а", 9).Discount(0) == new Item("а", 9)));
 
-### pattern | Розпізнай подію
+### pattern | Match the Event
 need: record, switch =>
 Оголоси записи `Hit(int Damage)`, `Heal(int Amount)` і `Message(string Text)`. Напиши `static class Log` з методом `Line(object e)`, який через вираз `switch` повертає:
 - для `Hit` з уроном 50 і більше: `КРИТ -N`
@@ -270,6 +342,20 @@ Console.WriteLine(Log.Line(42));
 +5
 Хвиля 2
 ?
+--- hint
+record Hit(int Damage);
+...ще два записи
+
+static class Log
+{
+    public static string Line(object e) => e switch
+    {
+        Hit { Damage: >= 50 } h => ...,    // сильніша умова вище
+        Hit h => ...,
+        ...
+        _ => "?",
+    };
+}
 --- sol
 record Hit(int Damage);
 record Heal(int Amount);
@@ -291,7 +377,7 @@ Console.WriteLine(Log.Line(new Hit(50)) + " " + Log.Line(new Hit(49)) + " " + Lo
 
 == Подумати
 
-### zhyttia | Гра «Життя»
+### zhyttia | Game of Life
 tag: олімп
 У першому рядку `h` і `k` через пробіл, далі `h` рядків поля: `#` жива клітина, `.` мертва. За одне покоління:
 - жива з 2 або 3 живими сусідами (з восьми) виживає, інакше помирає
@@ -311,6 +397,19 @@ tag: олімп
 .###.
 .....
 .....
+--- hint
+bool[,] живі з мапи
+for (k поколінь)
+{
+    новий масив bool[,]
+    for (y) for (x)
+    {
+        порахувати живих сусідів
+        новий[y, x] = троє сусідів || жива && двоє
+    }
+    старий замінити новим
+}
+вивести
 --- sol
 string[] first = Console.ReadLine().Split(' ');
 int h = int.Parse(first[0]), k = int.Parse(first[1]);

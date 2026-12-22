@@ -1,0 +1,52 @@
+== Узагальнені методи
+`T` це «будь-який тип», його підставляють під час виклику. `where` обмежує, які типи підходять, і тоді можна користуватися тим, що вони вміють. `default(T)` це порожнє значення типу: 0, `false` або `null`.
+--- code
+Console.WriteLine(First(new[] { 5, 6 }));
+Console.WriteLine(First(new[] { "а", "б" }));
+Console.WriteLine(Smaller(8, 3));
+
+T First<T>(T[] a) => a.Length > 0 ? a[0] : default(T);
+
+T Smaller<T>(T a, T b) where T : IComparable<T>
+{
+    return a.CompareTo(b) < 0 ? a : b;
+}
+
+== Узагальнені класи
+Тип стоїть після назви класу, а далі `T` вживають у полях і методах. `where T : new()` дозволяє писати `new T()`. Індексатор `this[...]` дає доступ через квадратні дужки.
+--- code
+var row = new Row<string>(3);
+row[1] = "середина";
+Console.WriteLine(row[1]);
+Console.WriteLine(row[99] == null);
+Console.WriteLine(new Maker<List<int>>().Make().Count);
+
+class Row<T>
+{
+    readonly T[] data;
+    public Row(int size) { data = new T[size]; }
+
+    public T this[int i]
+    {
+        get => i < data.Length ? data[i] : default(T);
+        set => data[i] = value;
+    }
+}
+class Maker<T> where T : new()
+{
+    public T Make() => new T();
+}
+
+== Методи-розширення
+Додають метод чужому типу. Це `static` метод у `static class`, а перед першим параметром стоїть `this`: саме в нього метод і з'явиться.
+--- code
+Console.WriteLine("привіт".Shout());
+Console.WriteLine(6.IsEven());
+Console.WriteLine(new List<int> { 4, 9 }.LastOne());
+
+static class Extra
+{
+    public static string Shout(this string s) => s.ToUpper() + "!";
+    public static bool IsEven(this int n) => n % 2 == 0;
+    public static T LastOne<T>(this List<T> list) => list[list.Count - 1];
+}
