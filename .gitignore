@@ -1,0 +1,8 @@
+bin/
+obj/
+artifacts/
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+web/tasks.json

@@ -1,0 +1,516 @@
+# Наслідування та інтерфейси
+
+== virtual і override
+
+### zvuky | Хто як звучить
+need: virtual, override
+Клас `Insect` з `virtual` методом `Sound()`, який повертає `...`. Класи `Bee` (`Бззз`) і `Cricket` (`Цвірк`) перевизначають його, а `Butterfly` успадковує як є.
+--- main
+Insect[] all = { new Bee(), new Cricket(), new Butterfly() };
+foreach (Insect i in all) Console.WriteLine(i.Sound());
+--- out
+Бззз
+Цвірк
+...
+--- start
+class Insect
+{
+
+}
+--- sol
+class Insect
+{
+    public virtual string Sound() => "...";
+}
+
+class Bee : Insect
+{
+    public override string Sound() => "Бззз";
+}
+
+class Cricket : Insect
+{
+    public override string Sound() => "Цвірк";
+}
+
+class Butterfly : Insect { }
+--- tests
+Console.WriteLine(new Insect().Sound() + ((Insect)new Bee()).Sound() + typeof(Butterfly).BaseType.Name);
+
+### base-konstr | Батьківський конструктор
+need: base
+Клас `Unit` з конструктором `Unit(string name, int hp)` і властивостями `Name`, `Hp`. Клас `Soldier : Unit` з конструктором `Soldier(string name)`, який через `base` дає 50 здоров'я, і властивістю `Damage` = 10. Клас `Queen : Unit` без параметрів у конструкторі: ім'я `Цариця`, здоров'я 500.
+--- main
+var s = new Soldier("Бурко");
+Unit q = new Queen();
+Console.WriteLine($"{s.Name} {s.Hp} {s.Damage}");
+Console.WriteLine($"{q.Name} {q.Hp}");
+--- out
+Бурко 50 10
+Цариця 500
+--- start
+class Unit
+{
+
+}
+--- sol
+class Unit
+{
+    public string Name { get; }
+    public int Hp { get; protected set; }
+
+    public Unit(string name, int hp)
+    {
+        Name = name;
+        Hp = hp;
+    }
+}
+
+class Soldier : Unit
+{
+    public int Damage { get; } = 10;
+    public Soldier(string name) : base(name, 50) { }
+}
+
+class Queen : Unit
+{
+    public Queen() : base("Цариця", 500) { }
+}
+--- tests
+Unit u = new Soldier("А"); Console.WriteLine(u.Hp + " " + (u is Soldier) + " " + (u is Queen)); Console.WriteLine(new Unit("Б", 3).Hp);
+
+### base-metod | Броня поверх удару
+need: override, base
+Клас `Enemy` з конструктором `Enemy(int hp)`, властивістю `Hp` і `virtual` методом `TakeDamage(int n)`, який знімає здоров'я не нижче 0. Клас `Armored : Enemy` з конструктором `Armored(int hp, int armor)`: він зменшує урон на броню (але не менше 0) і далі викликає батьківський метод через `base`.
+--- main
+Enemy a = new Enemy(20);
+Enemy b = new Armored(20, 3);
+a.TakeDamage(5);
+b.TakeDamage(5);
+Console.WriteLine($"{a.Hp} {b.Hp}");
+b.TakeDamage(2);
+Console.WriteLine(b.Hp);
+--- out
+15 18
+18
+--- start
+class Enemy
+{
+
+}
+--- sol
+class Enemy
+{
+    public int Hp { get; private set; }
+
+    public Enemy(int hp) { Hp = hp; }
+
+    public virtual void TakeDamage(int n)
+    {
+        Hp = Math.Max(0, Hp - n);
+    }
+}
+
+class Armored : Enemy
+{
+    readonly int armor;
+
+    public Armored(int hp, int armor) : base(hp) { this.armor = armor; }
+
+    public override void TakeDamage(int n)
+    {
+        base.TakeDamage(Math.Max(0, n - armor));
+    }
+}
+--- tests
+Enemy e = new Armored(1, 0); e.TakeDamage(100); Console.WriteLine(e.Hp); e = new Enemy(5); e.TakeDamage(0); Console.WriteLine(e.Hp);
+
+== Абстрактні класи
+
+### figury | Фігури
+need: abstract
+Абстрактний клас `Shape` з абстрактним методом `Area()` (`double`) і звичайним методом `Info()`, який повертає `Площа: N` з двома знаками після крапки. Класи `Circle(double r)` і `Rect(double a, double b)`.
+--- main
+Shape[] s = { new Circle(2), new Rect(3, 4.5) };
+foreach (Shape x in s) Console.WriteLine(x.Info());
+--- out
+Площа: 12.57
+Площа: 13.50
+--- start
+abstract class Shape
+{
+
+}
+--- sol
+abstract class Shape
+{
+    public abstract double Area();
+    public string Info() => $"Площа: {Area():F2}";
+}
+
+class Circle : Shape
+{
+    readonly double r;
+    public Circle(double r) { this.r = r; }
+    public override double Area() => Math.PI * r * r;
+}
+
+class Rect : Shape
+{
+    readonly double a, b;
+    public Rect(double a, double b) { this.a = a; this.b = b; }
+    public override double Area() => a * b;
+}
+--- tests
+Console.WriteLine(typeof(Shape).IsAbstract + " " + new Rect(1, 1).Area() + " " + new Circle(0).Info());
+
+### zdibnosti | Здібності з перезарядкою
+need: abstract, protected
+Абстрактний клас `Ability` з конструктором `Ability(int cost)`. Метод `Use(int mana)` повертає ману після використання: якщо мани не вистачає, виводить `Мало мани` і повертає її без змін; якщо вистачає, викликає `protected abstract` метод `Cast()` і повертає залишок.
+Класи `Fireball` (ціна 30, виводить `Вогняна куля`) і `Blink` (ціна 10, виводить `Стрибок`).
+--- main
+int mana = 45;
+mana = new Fireball().Use(mana);
+mana = new Fireball().Use(mana);
+mana = new Blink().Use(mana);
+Console.WriteLine(mana);
+--- out
+Вогняна куля
+Мало мани
+Стрибок
+5
+--- start
+abstract class Ability
+{
+
+}
+--- sol
+abstract class Ability
+{
+    readonly int cost;
+
+    protected Ability(int cost) { this.cost = cost; }
+
+    protected abstract void Cast();
+
+    public int Use(int mana)
+    {
+        if (mana < cost)
+        {
+            Console.WriteLine("Мало мани");
+            return mana;
+        }
+        Cast();
+        return mana - cost;
+    }
+}
+
+class Fireball : Ability
+{
+    public Fireball() : base(30) { }
+    protected override void Cast() { Console.WriteLine("Вогняна куля"); }
+}
+
+class Blink : Ability
+{
+    public Blink() : base(10) { }
+    protected override void Cast() { Console.WriteLine("Стрибок"); }
+}
+--- tests
+Ability a = new Blink(); Console.WriteLine(a.Use(10)); Console.WriteLine(a.Use(9)); Console.WriteLine(new Fireball().Use(30));
+
+== Інтерфейси
+
+### idamageable | Усе, що можна вдарити
+need: interface
+Інтерфейс `IDamageable` з методом `void Hit(int damage)`. Його реалізують `Crate` (ящик ламається з першого удару, властивість `Broken`) і `Bug` (конструктор `Bug(int hp)`, властивість `Hp`). Напиши `static class Bomb` з методом `Explode(IEnumerable<IDamageable> targets, int damage)`, що б'є всіх.
+--- main
+var crate = new Crate();
+var bug = new Bug(30);
+Bomb.Explode(new IDamageable[] { crate, bug }, 12);
+Console.WriteLine($"{crate.Broken} {bug.Hp}");
+--- out
+True 18
+--- start
+interface IDamageable
+{
+
+}
+--- sol
+interface IDamageable
+{
+    void Hit(int damage);
+}
+
+class Crate : IDamageable
+{
+    public bool Broken { get; private set; }
+    public void Hit(int damage) { Broken = true; }
+}
+
+class Bug : IDamageable
+{
+    public int Hp { get; private set; }
+    public Bug(int hp) { Hp = hp; }
+    public void Hit(int damage) { Hp -= damage; }
+}
+
+static class Bomb
+{
+    public static void Explode(IEnumerable<IDamageable> targets, int damage)
+    {
+        foreach (IDamageable t in targets) t.Hit(damage);
+    }
+}
+--- tests
+Console.WriteLine(new Crate().Broken); var b = new Bug(10); Bomb.Explode(new List<IDamageable> { b, b }, 3); Console.WriteLine(b.Hp); Bomb.Explode(new List<IDamageable>(), 3);
+
+### dva-interfeisy | Уміє більше ніж одне
+need: interface, is
+Інтерфейси `IMovable` (метод `string Move()`) і `IFlyable` (метод `string Fly()`). `Ant` уміє лише рухатися: `мураха повзе`. `Wasp` уміє обидва: `оса повзе`, `оса летить`. `static class Actor` з методом `Act(object o)`: якщо об'єкт літає, повертає `Fly()`, інакше якщо рухається, `Move()`, інакше `стоїть`.
+--- main
+Console.WriteLine(Actor.Act(new Ant()));
+Console.WriteLine(Actor.Act(new Wasp()));
+Console.WriteLine(Actor.Act("камінь"));
+--- out
+мураха повзе
+оса летить
+стоїть
+--- sol
+interface IMovable { string Move(); }
+interface IFlyable { string Fly(); }
+
+class Ant : IMovable
+{
+    public string Move() => "мураха повзе";
+}
+
+class Wasp : IMovable, IFlyable
+{
+    public string Move() => "оса повзе";
+    public string Fly() => "оса летить";
+}
+
+static class Actor
+{
+    public static string Act(object o)
+    {
+        if (o is IFlyable f) return f.Fly();
+        if (o is IMovable m) return m.Move();
+        return "стоїть";
+    }
+}
+--- tests
+Console.WriteLine(new Wasp().Move() + " " + (new Ant() is IFlyable) + " " + Actor.Act(null));
+
+### icomparable | Сортуй моїх гравців
+need: IComparable
+Клас `Player` з конструктором `Player(string name, int score)` реалізує `IComparable<Player>`: більші очки йдуть раніше, а за однакових очок за абеткою імен (`string.Compare` або `CompareTo`). Тоді звичайний `List.Sort()` запрацює сам. `ToString()` повертає `ім'я очки`.
+--- main
+var list = new List<Player> { new Player("Б", 10), new Player("В", 50), new Player("А", 10) };
+list.Sort();
+Console.WriteLine(string.Join(", ", list));
+--- out
+В 50, А 10, Б 10
+--- start
+class Player
+{
+
+}
+--- sol
+class Player : IComparable<Player>
+{
+    readonly string name;
+    readonly int score;
+
+    public Player(string name, int score)
+    {
+        this.name = name;
+        this.score = score;
+    }
+
+    public int CompareTo(Player other)
+    {
+        int c = other.score.CompareTo(score);
+        return c != 0 ? c : name.CompareTo(other.name);
+    }
+
+    public override string ToString() => $"{name} {score}";
+}
+--- tests
+var a = new[] { new Player("А", -1), new Player("Б", 0), new Player("В", 7) }; Array.Sort(a); Console.WriteLine(string.Join(", ", a.Select(x => x.ToString())));
+
+== Подумати
+
+### vyrazy | Дерево виразу
+tag: олімп
+need: abstract, рекурсія
+Напиши класи, з яких можна скласти арифметичний вираз: абстрактний `Expr` з методами `int Eval()` та `ToString()`, і нащадки `Num(int value)`, `Add(Expr a, Expr b)`, `Mul(Expr a, Expr b)`.
+`ToString()` ставить дужки лише там, де без них зміниться зміст: сума всередині множення.
+--- main
+Expr e = new Mul(new Add(new Num(2), new Num(3)), new Num(4));
+Console.WriteLine($"{e} = {e.Eval()}");
+e = new Add(new Mul(new Num(2), new Num(3)), new Num(4));
+Console.WriteLine($"{e} = {e.Eval()}");
+--- out
+(2 + 3) * 4 = 20
+2 * 3 + 4 = 10
+--- start
+abstract class Expr
+{
+
+}
+--- sol
+abstract class Expr
+{
+    public abstract int Eval();
+}
+
+class Num : Expr
+{
+    readonly int value;
+    public Num(int value) { this.value = value; }
+    public override int Eval() => value;
+    public override string ToString() => value.ToString();
+}
+
+class Add : Expr
+{
+    readonly Expr a, b;
+    public Add(Expr a, Expr b) { this.a = a; this.b = b; }
+    public override int Eval() => a.Eval() + b.Eval();
+    public override string ToString() => $"{a} + {b}";
+}
+
+class Mul : Expr
+{
+    readonly Expr a, b;
+    public Mul(Expr a, Expr b) { this.a = a; this.b = b; }
+    public override int Eval() => a.Eval() * b.Eval();
+    public override string ToString() => $"{Wrap(a)} * {Wrap(b)}";
+    static string Wrap(Expr e) => e is Add ? $"({e})" : e.ToString();
+}
+--- tests
+Expr N(int n) => new Num(n); Expr e = new Mul(new Mul(N(1), new Add(N(2), new Add(N(3), N(4)))), new Add(N(0), N(5))); Console.WriteLine($"{e} = {e.Eval()}");
+===
+Expr e = new Num(1); for (int i = 0; i < 5; i++) e = i % 2 == 0 ? new Add(e, e) : new Mul(e, new Num(2)); Console.WriteLine($"{e} = {e.Eval()}");
+
+### oborona | Проєкт: оборона мурашника
+tag: проєкт
+need: abstract, List
+Збери невелику гру з класів. Абстрактний `Tower` має конструктор `Tower(int range)`, метод `bool CanReach(int distance)` і абстрактний `void Shoot(List<Enemy> enemies)`. Клас `Enemy` має конструктор `Enemy(int distance, int hp)`, властивості `Distance`, `Hp` і `IsAlive`.
+- `Sniper(int range, int damage)` б'є найближчого живого ворога в межах дальності
+- `Cannon(int range, int damage)` б'є всіх живих у межах дальності
+
+Клас `Game` з `Add(Tower)`, `Add(Enemy)` і методом `Turn()`: спершу стріляють усі вежі по черзі, потім кожен живий ворог підходить на 1. Властивість `Status`: `програш`, якщо живий ворог дійшов до 0; `перемога`, якщо живих немає; інакше `бій`.
+--- main
+var g = new Game();
+g.Add(new Sniper(5, 10));
+g.Add(new Cannon(2, 5));
+g.Add(new Enemy(4, 12));
+g.Add(new Enemy(3, 15));
+for (int i = 0; i < 6 && g.Status == "бій"; i++)
+{
+    g.Turn();
+    Console.WriteLine(g.Status);
+}
+--- out
+бій
+бій
+перемога
+--- start
+class Enemy
+{
+
+}
+
+abstract class Tower
+{
+
+}
+
+class Game
+{
+
+}
+--- sol
+class Enemy
+{
+    public int Distance { get; set; }
+    public int Hp { get; set; }
+    public bool IsAlive => Hp > 0;
+
+    public Enemy(int distance, int hp)
+    {
+        Distance = distance;
+        Hp = hp;
+    }
+}
+
+abstract class Tower
+{
+    readonly int range;
+    protected Tower(int range) { this.range = range; }
+    public bool CanReach(int distance) => distance <= range;
+    public abstract void Shoot(List<Enemy> enemies);
+}
+
+class Sniper : Tower
+{
+    readonly int damage;
+    public Sniper(int range, int damage) : base(range) { this.damage = damage; }
+
+    public override void Shoot(List<Enemy> enemies)
+    {
+        Enemy target = null;
+        foreach (Enemy e in enemies)
+            if (e.IsAlive && CanReach(e.Distance) && (target == null || e.Distance < target.Distance)) target = e;
+        if (target != null) target.Hp -= damage;
+    }
+}
+
+class Cannon : Tower
+{
+    readonly int damage;
+    public Cannon(int range, int damage) : base(range) { this.damage = damage; }
+
+    public override void Shoot(List<Enemy> enemies)
+    {
+        foreach (Enemy e in enemies)
+            if (e.IsAlive && CanReach(e.Distance)) e.Hp -= damage;
+    }
+}
+
+class Game
+{
+    readonly List<Tower> towers = new List<Tower>();
+    readonly List<Enemy> enemies = new List<Enemy>();
+
+    public void Add(Tower t) { towers.Add(t); }
+    public void Add(Enemy e) { enemies.Add(e); }
+
+    public void Turn()
+    {
+        foreach (Tower t in towers) t.Shoot(enemies);
+        foreach (Enemy e in enemies) if (e.IsAlive) e.Distance--;
+    }
+
+    public string Status
+    {
+        get
+        {
+            bool alive = false;
+            foreach (Enemy e in enemies)
+            {
+                if (!e.IsAlive) continue;
+                if (e.Distance <= 0) return "програш";
+                alive = true;
+            }
+            return alive ? "бій" : "перемога";
+        }
+    }
+}
+--- tests
+var g = new Game(); g.Add(new Cannon(10, 5)); g.Add(new Enemy(5, 10)); g.Add(new Enemy(9, 5)); g.Turn(); Console.WriteLine(g.Status); g.Turn(); Console.WriteLine(g.Status);
+===
+var g = new Game(); Console.WriteLine(g.Status); var a = new Enemy(3, 10); var b = new Enemy(2, 10); g.Add(a); g.Add(b); g.Add(new Sniper(2, 4)); g.Turn(); Console.WriteLine($"{a.Hp} {b.Hp} {a.Distance} {b.Distance} {g.Status}"); g.Turn(); Console.WriteLine($"{a.Hp} {b.Hp} {g.Status}");

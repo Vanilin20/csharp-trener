@@ -1,0 +1,101 @@
+// Сервер тренажера на Cloudflare: зберігає записи й нагадує про щоденну задачу.
+// POST /sync {code, since, changes:[{k,v,at}]} -> {seq, items, more}
+// POST /key -> {key}      POST /push {code, endpoint, tz, off?}      POST /test {code}
+const LIMIT = { item: 100_000, items: 8000, page: 300, changes: 100, users: 40 };
+const enc = new TextEncoder();
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get('origin') || '', ok = env.ORIGINS.split(',').includes(origin);
+    const cors = { 'access-control-allow-origin': ok ? origin : 'null', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST', 'access-control-max-age': '86400', vary: 'origin' };
+    const send = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json', ...cors } });
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    if (req.method !== 'POST' || !ok) return send({ error: 'no' }, 403);
+    try {
+      const path = new URL(req.url).pathname;
+      if (path === '/key') return send({ key: env.VAPID_PUBLIC });
+      const b = await req.json(); if (!/^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/.test(b.code || '')) return send({ error: 'code' }, 400);
+      const user = b64(await crypto.subtle.digest('SHA-256', enc.encode(b.code)));
+      if (path === '/sync') return send(await sync(env.DB, user, b));
+      if (path === '/push') return send(await push(env.DB, user, b));
+      if (path === '/test') { const s = (await env.DB.prepare('SELECT endpoint FROM subs WHERE user=?').bind(user).all()).results; return send({ sent: await notify(env, s.map(x => x.endpoint)) }); }
+      return send({ error: 'path' }, 404);
+    } catch (e) { console.error(e); return send({ error: 'fail' }, e.status || 500); }
+  },
+  async scheduled(event, env) { await remind(env, new Date(event.scheduledTime)); },
+};
+
+const bad = (m, status = 400) => Object.assign(new Error(m), { status });
+
+async function sync(db, user, { since = 0, changes = [] }) {
+  if (!Array.isArray(changes) || changes.length > LIMIT.changes) throw bad('changes');
+  const u = await db.prepare('SELECT seq FROM users WHERE id=?').bind(user).first();
+  if (!u) {
+    if ((await db.prepare('SELECT COUNT(*) n FROM users').first()).n >= LIMIT.users) throw bad('users', 403);
+    await db.prepare('INSERT OR IGNORE INTO users(id, seq, last_day) VALUES(?, 0, \'\')').bind(user).run();
+  }
+  const rows = [];
+  for (const c of changes) {
+    const v = JSON.stringify(c.v ?? null);
+    if (typeof c.k !== 'string' || c.k.length > 100 || !Number.isFinite(c.at) || v.length > LIMIT.item) throw bad('item');
+    rows.push({ k: c.k, v, at: Math.min(c.at, Date.now() + 86400e3), day: c.k.startsWith('sol:') && c.v?.day || '' });
+  }
+  if (rows.length) {
+    if ((await db.prepare('SELECT COUNT(*) n FROM items WHERE user=?').bind(user).first()).n + rows.length > LIMIT.items) throw bad('full', 413);
+    // Номер змін і самі записи в одній транзакції, щоб інший пристрій не проскочив повз.
+    const up = db.prepare(`INSERT INTO items(user, k, v, at, seq) VALUES(?1, ?2, ?3, ?4, (SELECT seq FROM users WHERE id=?1))
+      ON CONFLICT(user, k) DO UPDATE SET v=excluded.v, at=excluded.at, seq=excluded.seq WHERE excluded.at > items.at`);
+    const day = rows.reduce((a, r) => /^\d{4}-\d\d-\d\d$/.test(r.day) && r.day > a ? r.day : a, '');
+    await db.batch([db.prepare('UPDATE users SET seq=seq+1, last_day=MAX(last_day, ?2) WHERE id=?1').bind(user, day), ...rows.map(r => up.bind(user, r.k, r.v, r.at))]);
+  }
+  const top = (await db.prepare('SELECT seq FROM users WHERE id=?').bind(user).first()).seq;
+  // Записи з одним номером віддаємо разом, тож сторінка ріжеться лише по межі номера.
+  const got = (await db.prepare('SELECT k, v, at, seq FROM items WHERE user=? AND seq>? AND seq<=? ORDER BY seq LIMIT ?').bind(user, +since || 0, top, LIMIT.page + 1).all()).results;
+  let more = false, seq = top, out = got;
+  if (got.length > LIMIT.page) { more = true; const cut = got[LIMIT.page].seq; out = got.filter(r => r.seq < cut); seq = cut - 1; }
+  return { seq, more, items: out.map(r => ({ k: r.k, v: JSON.parse(r.v), at: r.at })) };
+}
+
+async function push(db, user, { endpoint, tz, off }) {
+  const u = new URL(endpoint); if (u.protocol !== 'https:' || !/(^|\.)(googleapis\.com|push\.apple\.com|mozilla\.com|notify\.windows\.com)$/.test(u.hostname) || endpoint.length > 1000) throw bad('endpoint');
+  if (off) { await db.prepare('DELETE FROM subs WHERE endpoint=?').bind(endpoint).run(); return { ok: true }; }
+  new Intl.DateTimeFormat('en', { timeZone: tz });
+  await db.batch([
+    db.prepare('INSERT INTO subs(endpoint, user, tz) VALUES(?1, ?2, ?3) ON CONFLICT(endpoint) DO UPDATE SET user=?2, tz=?3').bind(endpoint, user, tz),
+    db.prepare('DELETE FROM subs WHERE user=?1 AND endpoint NOT IN (SELECT endpoint FROM subs WHERE user=?1 ORDER BY rowid DESC LIMIT 6)').bind(user),
+  ]);
+  return { ok: true };
+}
+
+/** Котра година й день у поясі людини, заокруглено до півгодини. */
+export function localSlot(date, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(x => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${+p.minute < 30 ? '00' : '30'}` };
+}
+
+export async function remind(env, date) {
+  const rows = (await env.DB.prepare('SELECT s.endpoint, s.tz, u.last_day, i.v AS settings FROM subs s JOIN users u ON u.id=s.user LEFT JOIN items i ON i.user=s.user AND i.k=\'settings\'').all()).results;
+  const due = rows.filter(r => {
+    const { day, time } = localSlot(date, r.tz), times = JSON.parse(r.settings || 'null')?.times || ['12:00', '17:00', '21:00'];
+    return r.last_day < day && times.includes(time);
+  });
+  return notify(env, due.map(r => r.endpoint));
+}
+
+/** Порожнє сповіщення: текст складає сам телефон, тому нічого особистого через Google чи Apple не йде. */
+async function notify(env, endpoints) {
+  const key = await crypto.subtle.importKey('jwk', JSON.parse(env.VAPID_PRIVATE), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const tokens = {}; let sent = 0;
+  for (const e of endpoints) {
+    const aud = new URL(e).origin;
+    if (!tokens[aud]) {
+      const body = b64(enc.encode('{"typ":"JWT","alg":"ES256"}')) + '.' + b64(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: env.ORIGINS.split(',')[0] })));
+      tokens[aud] = body + '.' + b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(body)));
+    }
+    const r = await fetch(e, { method: 'POST', headers: { authorization: `vapid t=${tokens[aud]}, k=${env.VAPID_PUBLIC}`, ttl: '7200', urgency: 'high', topic: 'daily' } });
+    if (r.status === 404 || r.status === 410) await env.DB.prepare('DELETE FROM subs WHERE endpoint=?').bind(e).run();
+    else if (r.ok) sent++; else console.error('push', r.status, await r.text());
+  }
+  return sent;
+}

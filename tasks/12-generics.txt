@@ -1,0 +1,315 @@
+# Узагальнення (generics)
+
+== Узагальнені методи
+
+### vypadkovyi | Останній елемент будь-чого
+need: generic
+Напиши `static class Arr` з методом `Last<T>(T[] a)`, який повертає останній елемент масиву будь-якого типу, а для порожнього масиву `default(T)`.
+--- main
+Console.WriteLine(Arr.Last(new[] { 1, 2, 3 }));
+Console.WriteLine(Arr.Last(new[] { "меч", "щит" }));
+Console.WriteLine(Arr.Last(new int[0]));
+--- out
+3
+щит
+0
+--- start
+static class Arr
+{
+
+}
+--- sol
+static class Arr
+{
+    public static T Last<T>(T[] a)
+    {
+        if (a.Length == 0) return default(T);
+        return a[a.Length - 1];
+    }
+}
+--- tests
+Console.WriteLine(Arr.Last(new string[0]) == null); Console.WriteLine(Arr.Last(new[] { 'а' }));
+
+### naibilshyi-t | Найбільший із будь-яких
+need: generic, where
+ban: Max
+Напиши `static class Arr` з методом `Largest<T>(List<T> items)`, де `T` обмежено так: `where T : IComparable<T>`. Метод повертає найбільший елемент. Список не порожній.
+--- main
+Console.WriteLine(Arr.Largest(new List<int> { 3, 9, 4 }));
+Console.WriteLine(Arr.Largest(new List<string> { "б", "в", "а" }));
+--- out
+9
+в
+--- start
+static class Arr
+{
+
+}
+--- sol
+static class Arr
+{
+    public static T Largest<T>(List<T> items) where T : IComparable<T>
+    {
+        T best = items[0];
+        foreach (T x in items)
+            if (x.CompareTo(best) > 0) best = x;
+        return best;
+    }
+}
+--- tests
+Console.WriteLine(Arr.Largest(new List<double> { -1.5, -0.5, -2 }) + " " + Arr.Largest(new List<char> { 'a' }));
+
+== Узагальнені класи
+
+### svii-stek | Власний стек
+need: generic, масив
+ban: Stack, List
+Напиши клас `MyStack<T>` на звичайному масиві: `Push(T item)`, `T Pop()`, властивість `Count`. Коли масив заповнено, створи вдвічі більший і перенеси дані. `Pop` на порожньому стеку кидає `InvalidOperationException`.
+--- main
+var s = new MyStack<int>();
+for (int i = 1; i <= 100; i++) s.Push(i);
+Console.WriteLine(s.Pop() + " " + s.Pop() + " " + s.Count);
+--- out
+100 99 98
+--- start
+class MyStack<T>
+{
+
+}
+--- sol
+class MyStack<T>
+{
+    T[] data = new T[4];
+    public int Count { get; private set; }
+
+    public void Push(T item)
+    {
+        if (Count == data.Length)
+        {
+            T[] bigger = new T[data.Length * 2];
+            for (int i = 0; i < Count; i++) bigger[i] = data[i];
+            data = bigger;
+        }
+        data[Count++] = item;
+    }
+
+    public T Pop()
+    {
+        if (Count == 0) throw new InvalidOperationException("Стек порожній");
+        return data[--Count];
+    }
+}
+--- tests
+var s = new MyStack<string>(); s.Push("а"); s.Push("б"); Console.WriteLine(s.Pop() + s.Pop() + s.Count); try { s.Pop(); } catch (InvalidOperationException) { Console.WriteLine("порожньо"); }
+
+### pul | Пул об'єктів
+need: generic, where, new
+Щоб не створювати кулі щоразу, їх повертають у пул. Напиши клас `Pool<T> where T : new()`:
+- `T Get()` дає вільний об'єкт, а якщо вільних немає, створює новий
+- `Release(T item)` повертає об'єкт у пул
+- `Created` скільки об'єктів створено за весь час
+--- main
+var pool = new Pool<Bullet>();
+var a = pool.Get();
+var b = pool.Get();
+pool.Release(a);
+var c = pool.Get();
+Console.WriteLine(ReferenceEquals(a, c) + " " + pool.Created);
+--- out
+True 2
+--- start
+class Bullet { }
+
+class Pool<T> where T : new()
+{
+
+}
+--- sol
+class Bullet { }
+
+class Pool<T> where T : new()
+{
+    readonly Stack<T> free = new Stack<T>();
+    public int Created { get; private set; }
+
+    public T Get()
+    {
+        if (free.Count > 0) return free.Pop();
+        Created++;
+        return new T();
+    }
+
+    public void Release(T item) { free.Push(item); }
+}
+--- tests
+var p = new Pool<List<int>>(); Console.WriteLine(p.Created); var l = p.Get(); p.Release(l); p.Get(); p.Get(); Console.WriteLine(p.Created);
+
+### indexator | Сітка з індексатором
+need: generic, індексатор
+Напиши клас `Grid<T>` з конструктором `Grid(int width, int height, T fill)`: усі клітинки спочатку дорівнюють `fill`. Доступ через `grid[x, y]` на читання і запис. За межами сітки читання дає `fill`, а запис нічого не робить.
+--- main
+var g = new Grid<char>(3, 2, '.');
+g[1, 0] = '#';
+g[9, 9] = '!';
+for (int y = 0; y < 2; y++) Console.WriteLine($"{g[0, y]}{g[1, y]}{g[2, y]}");
+Console.WriteLine(g[-1, 0]);
+--- out
+.#.
+...
+.
+--- start
+class Grid<T>
+{
+
+}
+--- sol
+class Grid<T>
+{
+    readonly T[,] cells;
+    readonly T fill;
+    readonly int width, height;
+
+    public Grid(int width, int height, T fill)
+    {
+        this.width = width;
+        this.height = height;
+        this.fill = fill;
+        cells = new T[width, height];
+        for (int x = 0; x < width; x++)
+            for (int y = 0; y < height; y++) cells[x, y] = fill;
+    }
+
+    bool Inside(int x, int y) => x >= 0 && y >= 0 && x < width && y < height;
+
+    public T this[int x, int y]
+    {
+        get => Inside(x, y) ? cells[x, y] : fill;
+        set { if (Inside(x, y)) cells[x, y] = value; }
+    }
+}
+--- tests
+var g = new Grid<int>(1, 1, 7); Console.WriteLine(g[0, 0] + " " + g[5, 5]); g[0, 0]++; g[1, 0]++; Console.WriteLine(g[0, 0] + " " + g[1, 0]);
+
+== Методи-розширення
+
+### extension | Додати метод чужому типу
+need: static, this
+Напиши `static class Ext` з двома методами-розширеннями:
+- `string Repeat(this string s, int n)` повторює рядок `n` разів
+- `bool Between(this int x, int a, int b)` каже, чи лежить `x` від `a` до `b` включно
+--- main
+Console.WriteLine("=-".Repeat(4) + "=");
+Console.WriteLine(5.Between(1, 5) + " " + 6.Between(1, 5));
+--- out
+=-=-=-=-=
+True False
+--- start
+static class Ext
+{
+
+}
+--- sol
+static class Ext
+{
+    public static string Repeat(this string s, int n)
+    {
+        string r = "";
+        for (int i = 0; i < n; i++) r += s;
+        return r;
+    }
+
+    public static bool Between(this int x, int a, int b) => x >= a && x <= b;
+}
+--- tests
+Console.WriteLine("[" + "а".Repeat(0) + "] " + 0.Between(0, 0) + " " + (-1).Between(0, 9));
+
+### extension-t | Перемішати список
+need: generic, this
+Напиши метод-розширення `void Shuffle<T>(this List<T> list, Random random)`, що перемішує сам список. Алгоритм Фішера-Єйтса: іди `i` від останнього індексу до 1, бери `j = random.Next(i + 1)` і міняй елементи `i` та `j` місцями.
+--- main
+var list = new List<int> { 1, 2, 3, 4, 5, 6 };
+list.Shuffle(new Random(7));
+Console.WriteLine(string.Join(" ", list.OrderBy(x => x)));
+Console.WriteLine(list.Count + " " + !list.SequenceEqual(new[] { 1, 2, 3, 4, 5, 6 }));
+--- out
+1 2 3 4 5 6
+6 True
+--- start
+static class Ext
+{
+
+}
+--- sol
+static class Ext
+{
+    public static void Shuffle<T>(this List<T> list, Random random)
+    {
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int j = random.Next(i + 1);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+}
+--- tests
+var l = new List<string> { "а", "б", "в", "г", "ґ" }; l.Shuffle(new Random(42)); Console.WriteLine(string.Join("", l));
+===
+var l = new List<int>(); l.Shuffle(new Random(1)); Console.WriteLine(l.Count);
+
+== Подумати
+
+### kupa | Черга з пріоритетом
+tag: олімп
+need: generic, where
+ban: PriorityQueue, SortedSet, SortedDictionary, Sort, OrderBy, Min
+Напиши `MinHeap<T> where T : IComparable<T>`: `Add(T item)`, `T Pop()` (завжди віддає найменший), `Count`.
+Прості рішення, що щоразу перебирають увесь список, не встигнуть: у тесті 100 000 елементів. Зроби двійкову купу: батько елемента `i` лежить за індексом `(i - 1) / 2` і завжди не більший за дітей.
+--- main
+var h = new MinHeap<int>();
+foreach (int x in new[] { 5, 1, 4, 1, 3 }) h.Add(x);
+while (h.Count > 0) Console.Write(h.Pop() + " ");
+--- out
+1 1 3 4 5
+--- start
+class MinHeap<T> where T : IComparable<T>
+{
+
+}
+--- sol
+class MinHeap<T> where T : IComparable<T>
+{
+    readonly List<T> a = new List<T>();
+    public int Count => a.Count;
+
+    public void Add(T item)
+    {
+        a.Add(item);
+        int i = a.Count - 1;
+        while (i > 0 && a[i].CompareTo(a[(i - 1) / 2]) < 0)
+        {
+            (a[i], a[(i - 1) / 2]) = (a[(i - 1) / 2], a[i]);
+            i = (i - 1) / 2;
+        }
+    }
+
+    public T Pop()
+    {
+        T top = a[0];
+        a[0] = a[a.Count - 1];
+        a.RemoveAt(a.Count - 1);
+        int i = 0;
+        while (true)
+        {
+            int l = 2 * i + 1, r = l + 1, m = i;
+            if (l < a.Count && a[l].CompareTo(a[m]) < 0) m = l;
+            if (r < a.Count && a[r].CompareTo(a[m]) < 0) m = r;
+            if (m == i) return top;
+            (a[i], a[m]) = (a[m], a[i]);
+            i = m;
+        }
+    }
+}
+--- tests
+var h = new MinHeap<string>(); h.Add("б"); h.Add("а"); Console.WriteLine(h.Pop()); h.Add("в"); Console.WriteLine(h.Pop() + h.Pop() + h.Count);
+===
+var h = new MinHeap<int>(); long x = 1; for (int i = 0; i < 100000; i++) { x = x * 48271 % 2147483647; h.Add((int)x); } int prev = -1, bad = 0; long sum = 0; while (h.Count > 0) { int v = h.Pop(); if (v < prev) bad++; prev = v; sum += v % 1000; } Console.WriteLine(bad + " " + sum);

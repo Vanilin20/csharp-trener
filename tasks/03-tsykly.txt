@@ -1,0 +1,506 @@
+# Цикли
+
+== while
+
+### otruta | Отрута
+need: while
+У ворога 100 HP. Отрута знімає `d` здоров'я за хід. Зчитай `d` і виводь здоров'я після кожного ходу, доки ворог живий. Нижче нуля не опускайся: якщо вийшло менше, виведи 0.
+В останньому рядку виведи кількість ходів.
+--- in
+40
+--- out
+60
+20
+0
+Ходів: 3
+--- sol
+int d = int.Parse(Console.ReadLine());
+int hp = 100, turns = 0;
+while (hp > 0)
+{
+    hp -= d;
+    if (hp < 0) hp = 0;
+    turns++;
+    Console.WriteLine(hp);
+}
+Console.WriteLine($"Ходів: {turns}");
+--- tests
+50
+===
+100
+===
+33
+===
+7
+===
+500
+
+### parol | Пароль
+need: while
+Читай рядки, доки не введуть `мураха`. Після кожної неправильної спроби виводь `Ні`. Коли пароль правильний, виведи `Вхід дозволено з N спроби`, де N номер спроби.
+--- in
+жук
+оса
+мураха
+--- out
+Ні
+Ні
+Вхід дозволено з 3 спроби
+--- sol
+int n = 1;
+while (Console.ReadLine() != "мураха")
+{
+    Console.WriteLine("Ні");
+    n++;
+}
+Console.WriteLine($"Вхід дозволено з {n} спроби");
+--- tests
+мураха
+===
+Мураха
+мураха
+
+### koloniia | Колонія росте
+need: while
+У колонії 10 мурах, щодня їх стає вдвічі більше. Зчитай ціль `n` і виведи, за скільки днів мурах буде не менше ніж `n`.
+--- in
+100
+--- out
+4
+--- sol
+int n = int.Parse(Console.ReadLine());
+int ants = 10, days = 0;
+while (ants < n) { ants *= 2; days++; }
+Console.WriteLine(days);
+--- tests
+10
+===
+11
+===
+20
+===
+1000000
+===
+1
+
+== for
+
+### vidlik | Зворотний відлік
+need: for
+Зчитай `n` і виведи числа від `n` до 1, кожне з нового рядка, а в кінці `Старт!`. Візьми `for`, що рахує назад.
+--- in
+3
+--- out
+3
+2
+1
+Старт!
+--- sol
+int n = int.Parse(Console.ReadLine());
+for (int i = n; i >= 1; i--) Console.WriteLine(i);
+Console.WriteLine("Старт!");
+--- tests
+1
+===
+5
+===
+0
+
+### dosvid | Досвід за рівні
+need: for
+За рівень `k` дають `k * k` досвіду. Зчитай `n` і виведи, скільки досвіду дадуть разом за рівні від 1 до `n`.
+--- in
+3
+--- out
+14
+--- sol
+int n = int.Parse(Console.ReadLine());
+int sum = 0;
+for (int k = 1; k <= n; k++) sum += k * k;
+Console.WriteLine(sum);
+--- tests
+1
+===
+10
+===
+100
+===
+0
+
+### tablytsia | Таблиця множення
+need: for
+Зчитай число `n` і виведи таблицю множення для нього від 1 до 10 точно в такому вигляді, як у прикладі.
+--- in
+7
+--- out
+7 x 1 = 7
+7 x 2 = 14
+7 x 3 = 21
+7 x 4 = 28
+7 x 5 = 35
+7 x 6 = 42
+7 x 7 = 49
+7 x 8 = 56
+7 x 9 = 63
+7 x 10 = 70
+--- sol
+int n = int.Parse(Console.ReadLine());
+for (int i = 1; i <= 10; i++) Console.WriteLine($"{n} x {i} = {n * i}");
+--- tests
+1
+===
+12
+===
+0
+
+== do while
+
+### kub | Кидай, доки не 6
+need: do
+Гравець кидає кубик, доки не випаде 6. Зчитуй кидки по одному через `do while` і виведи, скільки разів довелося кинути.
+Кинути треба щонайменше раз, тому тут зручний саме `do`.
+--- in
+2
+5
+6
+--- out
+Кидків: 3
+--- sol
+int count = 0, roll;
+do
+{
+    roll = int.Parse(Console.ReadLine());
+    count++;
+} while (roll != 6);
+Console.WriteLine($"Кидків: {count}");
+--- tests
+6
+===
+1
+1
+1
+1
+6
+
+### tsyfry | Скільки цифр
+need: do
+Зчитай ціле невід'ємне число і порахуй, скільки в ньому цифр. Число дістань через `int.Parse` і рахуй діленням на 10, не через довжину рядка.
+Зверни увагу на 0: у ньому одна цифра.
+ban: Length
+--- in
+2026
+--- out
+4
+--- sol
+int n = int.Parse(Console.ReadLine());
+int digits = 0;
+do { digits++; n /= 10; } while (n > 0);
+Console.WriteLine(digits);
+--- tests
+0
+===
+9
+===
+10
+===
+1000000000
+
+== foreach
+
+### holosni | Голосні
+need: foreach
+Зчитай слово малими літерами і порахуй у ньому голосні: а, е, є, и, і, ї, о, у, ю, я. Перебери рядок через `foreach`.
+--- in
+мурашник
+--- out
+3
+--- sol
+string word = Console.ReadLine();
+int n = 0;
+foreach (char c in word)
+    if ("аеєиіїоуюя".Contains(c)) n++;
+Console.WriteLine(n);
+--- tests
+їжак
+===
+всплск
+===
+яєчня
+===
+економія
+
+### rozriadka | Розрядка
+need: foreach
+Зчитай слово і виведи його так, щоб після кожної букви стояв дефіс, а після останньої ні.
+--- in
+лук
+--- out
+л-у-к
+--- sol
+string word = Console.ReadLine();
+string res = "";
+foreach (char c in word)
+{
+    if (res != "") res += "-";
+    res += c;
+}
+Console.WriteLine(res);
+--- tests
+я
+===
+мураха
+===
+ооо
+
+### zdobych | Мішок здобичі
+need: foreach
+Кожна літера в рядку це предмет: `з` золото (10 монет), `с` срібло (5 монет), `м` мідь (1 монета), решта сміття. Зчитай рядок і виведи, скільки монет коштує весь мішок.
+--- in
+змхс
+--- out
+16
+--- sol
+int sum = 0;
+foreach (char c in Console.ReadLine())
+{
+    if (c == 'з') sum += 10;
+    else if (c == 'с') sum += 5;
+    else if (c == 'м') sum += 1;
+}
+Console.WriteLine(sum);
+--- tests
+ззз
+===
+ххх
+===
+смсмс
+
+== Цикл у циклі
+
+### priamokutnyk | Стіна
+need: for
+Зчитай ширину і висоту. Намалюй стіну із символів `#` двома вкладеними `for`.
+--- in
+4
+2
+--- out
+####
+####
+--- sol
+int w = int.Parse(Console.ReadLine());
+int h = int.Parse(Console.ReadLine());
+for (int y = 0; y < h; y++)
+{
+    for (int x = 0; x < w; x++) Console.Write("#");
+    Console.WriteLine();
+}
+--- tests
+1
+3
+===
+6
+6
+===
+5
+1
+
+### kimnata | Порожня кімната
+need: for
+Зчитай ширину і висоту (не менше 2). Намалюй кімнату: стіни `#`, усередині крапки.
+--- in
+5
+4
+--- out
+#####
+#...#
+#...#
+#####
+--- sol
+int w = int.Parse(Console.ReadLine());
+int h = int.Parse(Console.ReadLine());
+for (int y = 0; y < h; y++)
+{
+    for (int x = 0; x < w; x++)
+    {
+        bool wall = x == 0 || y == 0 || x == w - 1 || y == h - 1;
+        Console.Write(wall ? "#" : ".");
+    }
+    Console.WriteLine();
+}
+--- tests
+2
+2
+===
+3
+3
+===
+8
+3
+
+### horka | Мурашина гірка
+need: for
+Зчитай висоту `n` і намалюй гірку із зірочок: угорі одна, внизу `2n - 1`. Кінцеві пробіли не потрібні.
+--- in
+3
+--- out
+  *
+ ***
+*****
+--- sol
+int n = int.Parse(Console.ReadLine());
+for (int i = 1; i <= n; i++)
+{
+    for (int s = 0; s < n - i; s++) Console.Write(" ");
+    for (int s = 0; s < 2 * i - 1; s++) Console.Write("*");
+    Console.WriteLine();
+}
+--- tests
+1
+===
+5
+===
+2
+
+== break і continue
+
+### mina | Міна на шляху
+need: break
+Мураха йде по стежці, описаній рядком: `.` вільно, `*` міна. Пройди рядок циклом і зупинись через `break` на першій міні. Виведи `Міна на кроці N` (кроки рахуй з 1) або `Дійшла`.
+--- in
+...*..
+--- out
+Міна на кроці 4
+--- sol
+string path = Console.ReadLine();
+int mine = 0;
+for (int i = 0; i < path.Length; i++)
+    if (path[i] == '*') { mine = i + 1; break; }
+Console.WriteLine(mine > 0 ? $"Міна на кроці {mine}" : "Дійшла");
+--- tests
+*
+===
+.....
+===
+..*.*
+
+### propusk | Пропусти поранених
+need: continue
+Зчитай `n`, а потім `n` чисел, здоров'я мурах. Порахуй суму здоров'я лише тих, у кого воно не менше 10. Слабших пропускай через `continue`.
+--- in
+4
+15
+3
+10
+9
+--- out
+25
+--- sol
+int n = int.Parse(Console.ReadLine());
+int sum = 0;
+for (int i = 0; i < n; i++)
+{
+    int hp = int.Parse(Console.ReadLine());
+    if (hp < 10) continue;
+    sum += hp;
+}
+Console.WriteLine(sum);
+--- tests
+1
+5
+===
+3
+10
+10
+10
+===
+2
+100
+1
+
+== Подумати
+
+### ravlyk | Равлик у колодязі
+tag: олімп
+ban: while, for, do
+Равлик на дні колодязя глибиною `h`. За день піднімається на `a`, за ніч сповзає на `b` (`a` > `b`). Коли вдень дістався краю, вже не сповзає.
+Зчитай `h`, `a`, `b` і виведи, на який день він вилізе. Числа бувають до мільярда, тож без циклів: виведи формулу.
+--- in
+10
+3
+2
+--- out
+8
+--- sol
+long h = long.Parse(Console.ReadLine());
+long a = long.Parse(Console.ReadLine());
+long b = long.Parse(Console.ReadLine());
+long days = 1;
+if (h > a) days += (h - a + (a - b) - 1) / (a - b);
+Console.WriteLine(days);
+--- tests
+5
+5
+1
+===
+6
+5
+1
+===
+1000000000
+2
+1
+===
+3
+10
+9
+===
+20
+7
+3
+
+### biy | Проєкт: покроковий бій
+tag: проєкт
+need: while
+Збери бій до кінця. Зчитай чотири числа: здоров'я героя, урон героя, здоров'я ворога, урон ворога.
+Герой б'є першим. Після кожного удару виводь рядок, як у прикладі; здоров'я нижче нуля показуй як 0. Щойно хтось упав, бій закінчується, і останнім рядком виведи переможця: `Переміг герой` або `Переміг ворог`.
+--- in
+20
+7
+15
+6
+--- out
+Герой б'є: ворог 8
+Ворог б'є: герой 14
+Герой б'є: ворог 1
+Ворог б'є: герой 8
+Герой б'є: ворог 0
+Переміг герой
+--- sol
+int hero = int.Parse(Console.ReadLine());
+int heroHit = int.Parse(Console.ReadLine());
+int enemy = int.Parse(Console.ReadLine());
+int enemyHit = int.Parse(Console.ReadLine());
+while (true)
+{
+    enemy = Math.Max(0, enemy - heroHit);
+    Console.WriteLine($"Герой б'є: ворог {enemy}");
+    if (enemy == 0) { Console.WriteLine("Переміг герой"); break; }
+    hero = Math.Max(0, hero - enemyHit);
+    Console.WriteLine($"Ворог б'є: герой {hero}");
+    if (hero == 0) { Console.WriteLine("Переміг ворог"); break; }
+}
+--- tests
+5
+1
+100
+3
+===
+1
+10
+10
+1
+===
+30
+4
+30
+4

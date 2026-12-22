@@ -1,0 +1,359 @@
+# Масиви
+
+== Створити й перебрати
+
+### invent | П'ять слотів
+need: масив, for
+Створи масив рядків: `меч`, `щит`, `зілля`, `мапа`, `ключ`. Виведи його з номерами слотів від 1, як у прикладі.
+--- out
+1: меч
+2: щит
+3: зілля
+4: мапа
+5: ключ
+--- sol
+string[] items = { "меч", "щит", "зілля", "мапа", "ключ" };
+for (int i = 0; i < items.Length; i++) Console.WriteLine($"{i + 1}: {items[i]}");
+
+### zvorot | Задом наперед
+need: масив
+ban: Reverse
+Зчитай `n`, потім `n` чисел у масив. Виведи їх в одному рядку через пробіл у зворотному порядку. Без `Reverse`.
+--- in
+4
+1
+2
+3
+4
+--- out
+4 3 2 1
+--- sol
+int n = int.Parse(Console.ReadLine());
+int[] a = new int[n];
+for (int i = 0; i < n; i++) a[i] = int.Parse(Console.ReadLine());
+for (int i = n - 1; i >= 0; i--) Console.Write(a[i] + " ");
+--- tests
+1
+9
+===
+3
+0
+-5
+7
+
+### parni | Скільки парних
+need: масив, foreach
+Числа записано в одному рядку через пробіл. Розбий рядок через `Split`, зроби масив `int[]` і порахуй парні через `foreach`.
+--- in
+4 7 10 3 8
+--- out
+3
+--- sol
+string[] parts = Console.ReadLine().Split(' ');
+int[] a = new int[parts.Length];
+for (int i = 0; i < a.Length; i++) a[i] = int.Parse(parts[i]);
+int count = 0;
+foreach (int x in a) if (x % 2 == 0) count++;
+Console.WriteLine(count);
+--- tests
+1 3 5
+===
+0
+===
+-2 -4 3 2
+
+== Пошук у масиві
+
+### naisylnishyi | Найсильніша мураха
+ban: Max, Sort, Order
+У рядку через пробіл сила кожної мурахи. Знайди найбільшу силу і номер цієї мурахи (рахуй з 1). Якщо таких кілька, бери першу. Шукай циклом, без готового `Max`.
+--- in
+3 9 4 9 1
+--- out
+Сила 9, номер 2
+--- sol
+string[] p = Console.ReadLine().Split(' ');
+int best = 0;
+for (int i = 1; i < p.Length; i++)
+    if (int.Parse(p[i]) > int.Parse(p[best])) best = i;
+Console.WriteLine($"Сила {p[best]}, номер {best + 1}");
+--- tests
+5
+===
+-7 -3 -9
+===
+1 2 3 4 5
+
+### ye-chy-nema | Чи є в рюкзаку
+ban: Contains, IndexOf
+У першому рядку речі через пробіл, у другому назва речі. Виведи індекс речі в масиві (з 0) або `-1`, якщо її немає. Пошук напиши сам.
+--- in
+меч щит лук
+щит
+--- out
+1
+--- sol
+string[] items = Console.ReadLine().Split(' ');
+string need = Console.ReadLine();
+int found = -1;
+for (int i = 0; i < items.Length; i++)
+    if (items[i] == need) { found = i; break; }
+Console.WriteLine(found);
+--- tests
+меч щит лук
+сокира
+===
+лук лук лук
+лук
+===
+а б в г
+г
+
+### vyshche | Вищі за середнє
+Зчитай рядок цілих чисел через пробіл. Виведи через пробіл ті, що більші за середнє всіх чисел, у тому ж порядку. Якщо таких немає, виведи `немає`.
+--- in
+1 2 3 10
+--- out
+10
+--- sol
+string[] p = Console.ReadLine().Split(' ');
+int[] a = new int[p.Length];
+double sum = 0;
+for (int i = 0; i < a.Length; i++) { a[i] = int.Parse(p[i]); sum += a[i]; }
+double avg = sum / a.Length;
+string res = "";
+foreach (int x in a) if (x > avg) res += x + " ";
+Console.WriteLine(res == "" ? "немає" : res);
+--- tests
+5 5 5
+===
+1 2
+===
+4 8 6 10 2
+
+== Змінити масив
+
+### zsuv | Зсув черги
+need: масив
+Зчитай рядок чисел через пробіл. Зсунь усі елементи на одну позицію вліво, а перший постав у кінець. Зміни сам масив і виведи його через пробіл.
+--- in
+1 2 3 4
+--- out
+2 3 4 1
+--- sol
+string[] a = Console.ReadLine().Split(' ');
+string first = a[0];
+for (int i = 0; i < a.Length - 1; i++) a[i] = a[i + 1];
+a[a.Length - 1] = first;
+Console.WriteLine(string.Join(" ", a));
+--- tests
+7
+===
+5 6
+===
+9 8 7 6 5
+
+### sortuvannia | Власне сортування
+ban: Sort, OrderBy, Order
+need: масив
+Зчитай рядок цілих чисел через пробіл і виведи їх за зростанням. Сортування напиши сам, наприклад бульбашкою: два цикли, сусідів міняєш місцями.
+--- in
+5 1 4 2 3
+--- out
+1 2 3 4 5
+--- sol
+string[] p = Console.ReadLine().Split(' ');
+int[] a = new int[p.Length];
+for (int i = 0; i < a.Length; i++) a[i] = int.Parse(p[i]);
+for (int i = 0; i < a.Length; i++)
+    for (int j = 0; j < a.Length - 1 - i; j++)
+        if (a[j] > a[j + 1])
+        {
+            int t = a[j];
+            a[j] = a[j + 1];
+            a[j + 1] = t;
+        }
+Console.WriteLine(string.Join(" ", a));
+--- tests
+1
+===
+2 1
+===
+3 3 1 -1 0 3
+===
+10 9 8 7 6 5 4 3 2 1
+
+== Двовимірні масиви
+
+### mapa | Мапа рівня
+need: двовимірний масив
+Зчитай ширину `w` і висоту `h`, потім координати скарбу `x` і `y` (з 0, рахуючи від лівого верхнього кута). Створи `char[,]`, заповни крапками, постав `X` на місце скарбу і виведи мапу.
+--- in
+4
+3
+2
+1
+--- out
+....
+..X.
+....
+--- sol
+int w = int.Parse(Console.ReadLine());
+int h = int.Parse(Console.ReadLine());
+int tx = int.Parse(Console.ReadLine());
+int ty = int.Parse(Console.ReadLine());
+char[,] map = new char[h, w];
+for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) map[y, x] = '.';
+map[ty, tx] = 'X';
+for (int y = 0; y < h; y++)
+{
+    for (int x = 0; x < w; x++) Console.Write(map[y, x]);
+    Console.WriteLine();
+}
+--- tests
+1
+1
+0
+0
+===
+5
+2
+0
+1
+===
+3
+4
+2
+3
+
+### sumy-riadkiv | Їжа по кімнатах
+need: двовимірний масив
+Зчитай `r` і `c`, потім `r` рядків по `c` чисел через пробіл: скільки їжі в кожній клітинці кімнат. Поклади все в `int[,]`. Виведи суму кожного рядка з нового рядка, а в кінці суми стовпчиків через пробіл.
+--- in
+2
+3
+1 2 3
+4 5 6
+--- out
+6
+15
+5 7 9
+--- sol
+int r = int.Parse(Console.ReadLine());
+int c = int.Parse(Console.ReadLine());
+int[,] a = new int[r, c];
+for (int i = 0; i < r; i++)
+{
+    string[] p = Console.ReadLine().Split(' ');
+    for (int j = 0; j < c; j++) a[i, j] = int.Parse(p[j]);
+}
+for (int i = 0; i < r; i++)
+{
+    int sum = 0;
+    for (int j = 0; j < c; j++) sum += a[i, j];
+    Console.WriteLine(sum);
+}
+for (int j = 0; j < c; j++)
+{
+    int sum = 0;
+    for (int i = 0; i < r; i++) sum += a[i, j];
+    Console.Write(sum + " ");
+}
+--- tests
+1
+1
+5
+===
+3
+2
+1 1
+2 2
+0 -3
+
+### susidy | Сапер
+need: двовимірний масив
+Зчитай `h` рядків поля, де `*` міна, а `.` порожньо (перед полем у першому рядку стоїть `h`). Виведи поле, де замість кожної крапки стоїть кількість мін у восьми сусідніх клітинках.
+--- in
+3
+*..
+...
+..*
+--- out
+*10
+121
+01*
+--- sol
+int h = int.Parse(Console.ReadLine());
+string first = Console.ReadLine();
+int w = first.Length;
+char[,] f = new char[h, w];
+for (int y = 0; y < h; y++)
+{
+    string line = y == 0 ? first : Console.ReadLine();
+    for (int x = 0; x < w; x++) f[y, x] = line[x];
+}
+for (int y = 0; y < h; y++)
+{
+    for (int x = 0; x < w; x++)
+    {
+        if (f[y, x] == '*') { Console.Write('*'); continue; }
+        int n = 0;
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int ny = y + dy, nx = x + dx;
+                if (ny >= 0 && ny < h && nx >= 0 && nx < w && f[ny, nx] == '*') n++;
+            }
+        Console.Write(n);
+    }
+    Console.WriteLine();
+}
+--- tests
+1
+.
+===
+2
+**
+**
+===
+3
+***
+*.*
+***
+===
+2
+.*..
+....
+
+== Подумати
+
+### zapas | Найкращий відрізок
+tag: олімп
+Мурахи йдуть тунелем і на кожному кроці або знаходять їжу (додатне число), або втрачають (від'ємне). Можна вибрати один неперервний відрізок шляху, щонайменше один крок.
+Зчитай числа одним рядком через пробіл і виведи найбільшу суму такого відрізка.
+Перебрати всі відрізки можна трьома циклами, але спробуй за один прохід.
+--- in
+-2 1 -3 4 -1 2 1 -5 4
+--- out
+6
+--- sol
+string[] p = Console.ReadLine().Split(' ');
+int best = int.MinValue, cur = 0;
+foreach (string s in p)
+{
+    int x = int.Parse(s);
+    cur = Math.Max(cur + x, x);
+    best = Math.Max(best, cur);
+}
+Console.WriteLine(best);
+--- tests
+-5
+===
+-3 -1 -7
+===
+1 2 3
+===
+5 -9 6 -2 3
+===
+10 -20 10 1 -1 1

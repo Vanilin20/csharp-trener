@@ -1,0 +1,272 @@
+# Консоль і змінні
+
+== Вивід на екран
+
+### hello | Привіт, світе
+Виведи в консоль рівно один рядок: `Привіт, світе!`
+Візьми `Console.WriteLine`.
+--- out
+Привіт, світе!
+--- sol
+Console.WriteLine("Привіт, світе!");
+
+### titulka | Меню гри
+need: WriteLine
+Виведи меню гри, кожен пункт з нового рядка: назву в рамці з `=`, а під нею три пункти. Точно як у прикладі.
+--- out
+=== МУРАШНИК ===
+1. Нова гра
+2. Завантажити
+3. Вийти
+--- sol
+Console.WriteLine("=== МУРАШНИК ===");
+Console.WriteLine("1. Нова гра");
+Console.WriteLine("2. Завантажити");
+Console.WriteLine("3. Вийти");
+
+### zavantazhennia | Смужка завантаження
+need: Write
+Виведи в одному рядку `Завантаження...готово`, але трьома окремими командами: слово, три крапки, слово `готово`.
+Перші дві мають бути через `Console.Write`, щоб рядок не переносився.
+--- out
+Завантаження...готово
+--- sol
+Console.Write("Завантаження");
+Console.Write("...");
+Console.WriteLine("готово");
+
+== Змінні
+
+### geroi | Картка героя
+need: string, int, double
+Створи три змінні: ім'я `Орест` (`string`), рівень `7` (`int`) і швидкість `2.5` (`double`). Виведи їх у трьох рядках, підставляючи змінні, а не готовий текст.
+--- out
+Ім'я: Орест
+Рівень: 7
+Швидкість: 2.5
+--- sol
+string name = "Орест";
+int level = 7;
+double speed = 2.5;
+Console.WriteLine("Ім'я: " + name);
+Console.WriteLine("Рівень: " + level);
+Console.WriteLine("Швидкість: " + speed);
+
+### obmin | Обмін зброєю
+Зчитай два рядки: зброю першого й другого гравця. Поміняй значення двох змінних місцями і виведи, що тепер у кого.
+Обміняй саме змінні, а не просто порядок виводу.
+--- in
+меч
+лук
+--- out
+Перший: лук
+Другий: меч
+--- sol
+string a = Console.ReadLine();
+string b = Console.ReadLine();
+string temp = a;
+a = b;
+b = temp;
+Console.WriteLine("Перший: " + a);
+Console.WriteLine("Другий: " + b);
+--- tests
+сокира
+щит
+===
+спис
+кинджал
+
+### shablon | Рядок стану
+need: $
+Зчитай ім'я, здоров'я і максимум здоров'я, кожне з нового рядка. Виведи один рядок стану через інтерполяцію `$"..."`.
+--- in
+Мурко
+35
+50
+--- out
+[Мурко] HP: 35/50
+--- sol
+string name = Console.ReadLine();
+string hp = Console.ReadLine();
+string max = Console.ReadLine();
+Console.WriteLine($"[{name}] HP: {hp}/{max}");
+--- tests
+Цариця
+200
+200
+===
+Жук
+0
+80
+
+== Ввід і числа
+
+### suma | Дві купи листя
+need: Parse
+Мурахи принесли дві купи листя. Зчитай два цілі числа, кожне з нового рядка, і виведи їхню суму.
+Перетвори текст на число через `int.Parse`.
+--- in
+12
+30
+--- out
+42
+--- sol
+int a = int.Parse(Console.ReadLine());
+int b = int.Parse(Console.ReadLine());
+Console.WriteLine(a + b);
+--- tests
+0
+0
+===
+-5
+17
+===
+1000000
+999999
+
+### zarplata | Прибуток за зміну
+Зчитай ціну одного предмета (дробове число, `double`) і кількість (ціле). Виведи загальну суму з двома знаками після крапки: `ToString("F2")`.
+--- in
+2.5
+3
+--- out
+Разом: 7.50
+--- sol
+double price = double.Parse(Console.ReadLine());
+int count = int.Parse(Console.ReadLine());
+Console.WriteLine("Разом: " + (price * count).ToString("F2"));
+--- tests
+0.1
+3
+===
+19.99
+10
+===
+5
+0
+
+### try-parse | Обережне число
+need: TryParse
+Зчитай рядок. Якщо це ціле число, виведи його, збільшене на 1. Якщо ні, виведи `Не число`.
+Візьми `int.TryParse`, щоб програма не падала.
+--- in
+41
+--- out
+42
+--- sol
+if (int.TryParse(Console.ReadLine(), out int n)) Console.WriteLine(n + 1);
+else Console.WriteLine("Не число");
+--- tests
+кіт
+===
+-1
+===
+3.5
+===
+007
+
+== Арифметика
+
+### porivnu | Поділити здобич
+need: /, %
+Загін з `m` мурах ділить `n` зернин порівну. Зчитай `n`, потім `m`. Виведи, скільки дістанеться кожній і скільки залишиться.
+Візьми цілочисельне ділення `/` та остачу `%`.
+--- in
+17
+5
+--- out
+Кожній: 3
+Залишок: 2
+--- sol
+int n = int.Parse(Console.ReadLine());
+int m = int.Parse(Console.ReadLine());
+Console.WriteLine($"Кожній: {n / m}");
+Console.WriteLine($"Залишок: {n % m}");
+--- tests
+100
+10
+===
+3
+7
+===
+1
+1
+
+### serednie | Середній урон
+Зчитай три цілі числа, урон трьох ударів. Виведи середнє з двома знаками після крапки.
+Пильнуй: якщо ділити `int` на `int`, дробова частина зникне.
+--- in
+10
+11
+11
+--- out
+10.67
+--- sol
+int a = int.Parse(Console.ReadLine());
+int b = int.Parse(Console.ReadLine());
+int c = int.Parse(Console.ReadLine());
+Console.WriteLine(((a + b + c) / 3.0).ToString("F2"));
+--- tests
+1
+1
+1
+===
+0
+0
+1
+===
+99
+100
+50
+
+### chas | Таймер рівня
+Зчитай час у секундах і виведи його як `год:хв:сек`. Хвилини й секунди завжди з двох цифр: `ToString("D2")` або `{x:D2}`.
+--- in
+3725
+--- out
+1:02:05
+--- sol
+int t = int.Parse(Console.ReadLine());
+Console.WriteLine($"{t / 3600}:{t / 60 % 60:D2}:{t % 60:D2}");
+--- tests
+59
+===
+0
+===
+86399
+===
+3600
+
+== Подумати
+
+### godynnyk | Кут між стрілками
+tag: олімп
+ban: while, for, if, ?:
+Годинник показує `h` годин і `m` хвилин (0 ≤ h ≤ 23, 0 ≤ m ≤ 59). Годинна стрілка рухається плавно, а не стрибками.
+Зчитай `h` і `m` з двох рядків і виведи менший кут між стрілками в градусах з одним знаком після крапки.
+Обійдись без умов і циклів. У `Math` є `Abs` і `Min`.
+--- in
+3
+30
+--- out
+75.0
+--- sol
+int h = int.Parse(Console.ReadLine());
+int m = int.Parse(Console.ReadLine());
+double d = Math.Abs((h % 12) * 30 + m * 0.5 - m * 6);
+Console.WriteLine(Math.Min(d, 360 - d).ToString("F1"));
+--- tests
+0
+0
+===
+12
+0
+===
+23
+59
+===
+18
+0
+===
+9
+1

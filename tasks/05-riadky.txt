@@ -1,0 +1,251 @@
+# Рядки
+
+== Методи рядка
+
+### nik | Охайний нік
+need: Trim, ToLower
+Гравець ввів нік із зайвими пробілами по краях і великими літерами. Прибери пробіли по краях, зроби всі літери малими, а пробіли всередині заміни на `_`.
+--- in
+  Чорний Мурах 
+--- out
+чорний_мурах
+--- sol
+string s = Console.ReadLine();
+Console.WriteLine(s.Trim().ToLower().Replace(" ", "_"));
+--- tests
+КАПІТАН
+===
+ Король Всіх Жуків
+
+### rozshyrennia | Розширення файлу
+need: Substring
+Зчитай назву файлу і виведи його розширення без крапки (те, що після останньої крапки). Якщо крапки немає, виведи `без розширення`.
+Тут допоможуть `LastIndexOf` і `Substring`.
+--- in
+save.backup.json
+--- out
+json
+--- sol
+string s = Console.ReadLine();
+int i = s.LastIndexOf('.');
+Console.WriteLine(i < 0 ? "без розширення" : s.Substring(i + 1));
+--- tests
+README
+===
+player.cs
+===
+a.b.c.d
+
+### komanda | Команда чату
+need: StartsWith
+Зчитай рядок із чату. Якщо він починається з `/`, виведи `Команда: ` і назву команди без косої риски (до першого пробілу). Інакше виведи `Повідомлення: ` і весь текст.
+--- in
+/kick жук
+--- out
+Команда: kick
+--- sol
+string s = Console.ReadLine();
+if (s.StartsWith("/")) Console.WriteLine("Команда: " + s.Substring(1).Split(' ')[0]);
+else Console.WriteLine("Повідомлення: " + s);
+--- tests
+всім привіт
+===
+/help
+===
+я пишу /help
+
+== Split і Join
+
+### naidovshe | Найдовше слово
+need: Split
+Зчитай речення без розділових знаків. Виведи найдовше слово і його довжину через пробіл. Якщо таких кілька, бери перше.
+--- in
+мала мураха несе великий листок
+--- out
+великий 7
+--- sol
+string best = "";
+foreach (string w in Console.ReadLine().Split(' '))
+    if (w.Length > best.Length) best = w;
+Console.WriteLine($"{best} {best.Length}");
+--- tests
+а б в
+===
+слово
+===
+три два оди сіль
+
+### initsialy | Ініціали
+need: Split
+Зчитай прізвище, ім'я та по батькові через пробіл. Виведи прізвище й ініціали, як у прикладі.
+--- in
+Шевченко Тарас Григорович
+--- out
+Шевченко Т. Г.
+--- sol
+string[] p = Console.ReadLine().Split(' ');
+Console.WriteLine($"{p[0]} {p[1][0]}. {p[2][0]}.");
+--- tests
+Косач Лариса Петрівна
+===
+Франко Іван Якович
+
+### csv | Рядок таблиці
+need: Split, Join
+Рядок збереження виглядає як `ключ=значення;ключ=значення`. Виведи тільки значення через ` | `. Збери результат через `string.Join`.
+--- in
+name=Мурко;hp=30;level=4
+--- out
+Мурко | 30 | 4
+--- sol
+string[] pairs = Console.ReadLine().Split(';');
+string[] values = new string[pairs.Length];
+for (int i = 0; i < pairs.Length; i++) values[i] = pairs[i].Split('=')[1];
+Console.WriteLine(string.Join(" | ", values));
+--- tests
+a=1
+===
+x=10;y=-5;z=0;w=так
+
+== StringBuilder
+
+### styskannia | Стиснення рядка
+need: StringBuilder
+Стисни рядок: кожну групу однакових літер заміни на літеру й кількість. Збирай відповідь у `StringBuilder` (`System.Text`).
+--- in
+аааббв
+--- out
+а3б2в1
+--- sol
+using System.Text;
+
+string s = Console.ReadLine();
+var sb = new StringBuilder();
+for (int i = 0; i < s.Length;)
+{
+    int j = i;
+    while (j < s.Length && s[j] == s[i]) j++;
+    sb.Append(s[i]).Append(j - i);
+    i = j;
+}
+Console.WriteLine(sb);
+--- tests
+а
+===
+абаб
+===
+жжжжжжжжжжжж
+
+### tsenzura | Цензура
+need: StringBuilder
+Перший рядок це текст, другий заборонене слово. Виведи текст, де кожна літера цього слова замінена на `*`. Заміни символи через індексатор `StringBuilder`: `sb[i] = '*'`.
+--- in
+жук вкрав їжу жук утік
+жук
+--- out
+*** вкрав їжу *** утік
+--- sol
+using System.Text;
+
+var sb = new StringBuilder(Console.ReadLine());
+string bad = Console.ReadLine();
+string text = sb.ToString();
+for (int i = text.IndexOf(bad); i >= 0; i = text.IndexOf(bad, i + bad.Length))
+    for (int j = 0; j < bad.Length; j++) sb[i + j] = '*';
+Console.WriteLine(sb);
+--- tests
+все чисто
+жук
+===
+ааааа
+аа
+
+== Символи
+
+### tsezar | Шифр Цезаря
+Зчитай слово латинськими малими літерами і зсув `k` (0..25). Зсунь кожну літеру на `k` вперед за абеткою; після `z` іде знову `a`.
+Літера це число: `(char)('a' + 1)` дає `b`.
+--- in
+xyz
+3
+--- out
+abc
+--- sol
+string s = Console.ReadLine();
+int k = int.Parse(Console.ReadLine());
+string res = "";
+foreach (char c in s) res += (char)('a' + (c - 'a' + k) % 26);
+Console.WriteLine(res);
+--- tests
+hello
+0
+===
+hello
+13
+===
+zebra
+25
+
+### parol-syla | Надійний пароль
+need: IsDigit, IsUpper
+Пароль надійний, якщо в ньому щонайменше 8 символів, є цифра і є велика літера. Зчитай пароль. Виведи `надійний` або перелік того, чого бракує, через кому: `довжина`, `цифра`, `велика літера`, саме в такому порядку.
+--- in
+мурашник
+--- out
+цифра, велика літера
+--- sol
+string s = Console.ReadLine();
+bool digit = false, upper = false;
+foreach (char c in s)
+{
+    if (char.IsDigit(c)) digit = true;
+    if (char.IsUpper(c)) upper = true;
+}
+string res = "";
+if (s.Length < 8) res += ", довжина";
+if (!digit) res += ", цифра";
+if (!upper) res += ", велика літера";
+Console.WriteLine(res == "" ? "надійний" : res.Substring(2));
+--- tests
+Mурашник2026
+===
+a
+===
+A1
+===
+ABCDEFGH
+===
+abcdefg1
+
+== Подумати
+
+### duzhky | Правильні дужки
+tag: олімп
+У рядку лише дужки `()[]{}`. Він правильний, якщо кожна дужка закрита такою самою і в правильному порядку: `([]{})` так, `([)]` ні.
+Зчитай рядок і виведи `так` або `ні`.
+--- in
+([]{})
+--- out
+так
+--- sol
+string s = Console.ReadLine();
+string open = "";
+bool ok = true;
+foreach (char c in s)
+{
+    int i = "([{".IndexOf(c);
+    if (i >= 0) { open += ")]}"[i]; continue; }
+    if (open == "" || open[open.Length - 1] != c) { ok = false; break; }
+    open = open.Substring(0, open.Length - 1);
+}
+Console.WriteLine(ok && open == "" ? "так" : "ні");
+--- tests
+([)]
+===
+(((
+===
+)(
+===
+{[()()]}[]
+===
+}

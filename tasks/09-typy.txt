@@ -1,0 +1,368 @@
+# enum, struct, record
+
+== enum
+
+### stan-enum | Стани мурахи
+need: enum, switch
+Оголоси `enum AntState` зі значеннями `Idle`, `Walk`, `Carry`, `Attack`. Напиши `static class AntText` з методом `Describe(AntState state)`, що повертає `стоїть`, `йде`, `несе`, `б'ється`.
+--- main
+Console.WriteLine(AntText.Describe(AntState.Carry));
+Console.WriteLine(AntText.Describe(AntState.Idle));
+Console.WriteLine((int)AntState.Attack);
+--- out
+несе
+стоїть
+3
+--- start
+enum AntState
+{
+
+}
+
+static class AntText
+{
+
+}
+--- sol
+enum AntState { Idle, Walk, Carry, Attack }
+
+static class AntText
+{
+    public static string Describe(AntState state)
+    {
+        switch (state)
+        {
+            case AntState.Walk: return "йде";
+            case AntState.Carry: return "несе";
+            case AntState.Attack: return "б'ється";
+            default: return "стоїть";
+        }
+    }
+}
+--- tests
+Console.WriteLine(string.Join(" ", Enum.GetValues<AntState>().Select(AntText.Describe)));
+
+### svitlofor | Поворот наступного
+need: enum
+Оголоси `enum Direction { North, East, South, West }` і `static class Compass` з методами `Right(Direction d)` (поворот на 90° праворуч) та `Opposite(Direction d)`.
+Спробуй без `switch`: `enum` можна перетворити на число і назад.
+ban: switch
+--- main
+Console.WriteLine(Compass.Right(Direction.North));
+Console.WriteLine(Compass.Right(Direction.West));
+Console.WriteLine(Compass.Opposite(Direction.East));
+--- out
+East
+North
+West
+--- start
+enum Direction { North, East, South, West }
+
+static class Compass
+{
+
+}
+--- sol
+enum Direction { North, East, South, West }
+
+static class Compass
+{
+    public static Direction Right(Direction d) => (Direction)(((int)d + 1) % 4);
+    public static Direction Opposite(Direction d) => (Direction)(((int)d + 2) % 4);
+}
+--- tests
+foreach (var d in Enum.GetValues<Direction>()) Console.WriteLine($"{d} {Compass.Right(d)} {Compass.Opposite(d)}");
+
+== struct
+
+### point | Точка на мапі
+need: struct
+Напиши `struct Point` з полями `X`, `Y` (цілі), конструктором і методом `Distance(Point other)`: скільки кроків до іншої точки, якщо ходити лише по горизонталі та вертикалі.
+--- main
+var a = new Point(1, 2);
+var b = new Point(4, -2);
+Console.WriteLine(a.Distance(b));
+var c = a;
+c.X = 100;
+Console.WriteLine(a.X);
+--- out
+7
+1
+--- start
+struct Point
+{
+
+}
+--- sol
+struct Point
+{
+    public int X;
+    public int Y;
+
+    public Point(int x, int y)
+    {
+        X = x;
+        Y = y;
+    }
+
+    public int Distance(Point other) => Math.Abs(X - other.X) + Math.Abs(Y - other.Y);
+}
+--- tests
+Console.WriteLine(new Point(0, 0).Distance(new Point(0, 0)) + " " + new Point(-3, -3).Distance(new Point(3, 3)));
+===
+Point p = default; Console.WriteLine(p.X + p.Y + " " + typeof(Point).IsValueType);
+
+### operatory | Додати вектори
+need: struct, operator
+Напиши `struct Vec` з полями `X`, `Y` (`double`) і конструктором. Навчи його операцій: `+` і `-` між векторами, `*` між вектором і числом. `ToString()` повертає `(X; Y)`.
+Так само всередині влаштований `Vector3` в Unity.
+--- main
+var pos = new Vec(1, 1);
+var speed = new Vec(2, -1);
+Console.WriteLine(pos + speed * 3);
+Console.WriteLine(pos - speed);
+--- out
+(7; -2)
+(-1; 2)
+--- start
+struct Vec
+{
+
+}
+--- sol
+struct Vec
+{
+    public double X;
+    public double Y;
+
+    public Vec(double x, double y)
+    {
+        X = x;
+        Y = y;
+    }
+
+    public static Vec operator +(Vec a, Vec b) => new Vec(a.X + b.X, a.Y + b.Y);
+    public static Vec operator -(Vec a, Vec b) => new Vec(a.X - b.X, a.Y - b.Y);
+    public static Vec operator *(Vec a, double k) => new Vec(a.X * k, a.Y * k);
+    public override string ToString() => $"({X}; {Y})";
+}
+--- tests
+Vec v = new Vec(0.5, 0); v += new Vec(0.5, 1); v *= 4; Console.WriteLine(v); Console.WriteLine(v - v);
+
+== Кортежі
+
+### min-max | Дві відповіді одразу
+Напиши `static class Stats` з методом `MinMax(int[] a)`, що повертає кортеж `(int Min, int Max)`. Масив не порожній. Пройди його один раз.
+ban: Min, Max
+need: return
+--- main
+var r = Stats.MinMax(new[] { 4, -2, 9, 0 });
+Console.WriteLine(r.Item1);
+var (lo, hi) = Stats.MinMax(new[] { 5 });
+Console.WriteLine($"{lo} {hi}");
+--- out
+-2
+5 5
+--- start
+static class Stats
+{
+
+}
+--- sol
+static class Stats
+{
+    public static (int, int) MinMax(int[] a)
+    {
+        int lo = a[0], hi = a[0];
+        foreach (int x in a)
+        {
+            if (x < lo) lo = x;
+            if (x > hi) hi = x;
+        }
+        return (lo, hi);
+    }
+}
+--- tests
+var (a, b) = Stats.MinMax(new[] { -5, -9, -1 }); Console.WriteLine(a + " " + b);
+
+### kliuch-kortezh | Світ із клітинок
+need: Dictionary
+Напиши клас `World`, що зберігає блоки у `Dictionary<(int, int), string>`:
+- `Set(int x, int y, string block)` ставить блок
+- `Get(int x, int y)` повертає блок або `повітря`, якщо там порожньо
+- `Neighbors(int x, int y)` рахує, скільки з 4 сусідів не повітря
+--- main
+var w = new World();
+w.Set(0, 0, "камінь");
+w.Set(-1, 5, "земля");
+Console.WriteLine(w.Get(-1, 5) + " " + w.Get(9, 9));
+Console.WriteLine(w.Neighbors(1, 0) + " " + w.Neighbors(0, 0));
+--- out
+земля повітря
+1 0
+--- start
+class World
+{
+
+}
+--- sol
+class World
+{
+    readonly Dictionary<(int, int), string> blocks = new Dictionary<(int, int), string>();
+
+    public void Set(int x, int y, string block) { blocks[(x, y)] = block; }
+
+    public string Get(int x, int y) => blocks.TryGetValue((x, y), out string b) ? b : "повітря";
+
+    public int Neighbors(int x, int y)
+    {
+        int n = 0;
+        foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            if (Get(x + dx, y + dy) != "повітря") n++;
+        return n;
+    }
+}
+--- tests
+var w = new World(); foreach (var (x, y) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1), (1, 1) }) w.Set(x, y, "а"); Console.WriteLine(w.Neighbors(0, 0) + " " + w.Neighbors(1, 1)); w.Set(1, 0, "повітря"); Console.WriteLine(w.Neighbors(0, 0));
+
+== record
+
+### record-item | Предмет-запис
+need: record
+Оголоси `record Item(string Name, int Price)`. Додай метод `Discount(int percent)`, який повертає новий предмет зі зниженою ціною (ціле число, дріб відкидається), а старий не змінює. Тут зручний вираз `with`.
+--- main
+var a = new Item("Меч", 100);
+var b = a.Discount(25);
+Console.WriteLine($"{a.Price} {b.Price}");
+Console.WriteLine(a == new Item("Меч", 100));
+Console.WriteLine(b);
+--- out
+100 75
+True
+Item { Name = Меч, Price = 75 }
+--- start
+record Item
+--- sol
+record Item(string Name, int Price)
+{
+    public Item Discount(int percent) => this with { Price = Price * (100 - percent) / 100 };
+}
+--- tests
+Console.WriteLine(new Item("а", 9).Discount(10).Price + " " + new Item("а", 9).Discount(100).Price + " " + (new Item("а", 9).Discount(0) == new Item("а", 9)));
+
+### pattern | Розпізнай подію
+need: record, switch =>
+Оголоси записи `Hit(int Damage)`, `Heal(int Amount)` і `Message(string Text)`. Напиши `static class Log` з методом `Line(object e)`, який через вираз `switch` повертає:
+- для `Hit` з уроном 50 і більше: `КРИТ -N`
+- для іншого `Hit`: `-N`
+- для `Heal`: `+N`
+- для `Message`: сам текст
+- для всього іншого: `?`
+--- main
+Console.WriteLine(Log.Line(new Hit(10)));
+Console.WriteLine(Log.Line(new Hit(70)));
+Console.WriteLine(Log.Line(new Heal(5)));
+Console.WriteLine(Log.Line(new Message("Хвиля 2")));
+Console.WriteLine(Log.Line(42));
+--- out
+-10
+КРИТ -70
++5
+Хвиля 2
+?
+--- sol
+record Hit(int Damage);
+record Heal(int Amount);
+record Message(string Text);
+
+static class Log
+{
+    public static string Line(object e) => e switch
+    {
+        Hit { Damage: >= 50 } h => $"КРИТ -{h.Damage}",
+        Hit h => $"-{h.Damage}",
+        Heal h => $"+{h.Amount}",
+        Message m => m.Text,
+        _ => "?",
+    };
+}
+--- tests
+Console.WriteLine(Log.Line(new Hit(50)) + " " + Log.Line(new Hit(49)) + " " + Log.Line(null) + " " + Log.Line("текст"));
+
+== Подумати
+
+### zhyttia | Гра «Життя»
+tag: олімп
+У першому рядку `h` і `k` через пробіл, далі `h` рядків поля: `#` жива клітина, `.` мертва. За одне покоління:
+- жива з 2 або 3 живими сусідами (з восьми) виживає, інакше помирає
+- мертва рівно з 3 живими сусідами оживає
+
+Усі клітини змінюються одночасно. За межами поля все мертве. Виведи поле через `k` поколінь.
+--- in
+5 1
+.....
+..#..
+..#..
+..#..
+.....
+--- out
+.....
+.....
+.###.
+.....
+.....
+--- sol
+string[] first = Console.ReadLine().Split(' ');
+int h = int.Parse(first[0]), k = int.Parse(first[1]);
+var lines = new string[h];
+for (int i = 0; i < h; i++) lines[i] = Console.ReadLine();
+int w = lines[0].Length;
+var alive = new bool[h, w];
+for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) alive[y, x] = lines[y][x] == '#';
+
+for (; k > 0; k--)
+{
+    var next = new bool[h, w];
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            int n = Around(x, y);
+            next[y, x] = n == 3 || alive[y, x] && n == 2;
+        }
+    alive = next;
+}
+for (int y = 0; y < h; y++)
+{
+    for (int x = 0; x < w; x++) Console.Write(alive[y, x] ? '#' : '.');
+    Console.WriteLine();
+}
+
+int Around(int cx, int cy)
+{
+    int n = 0;
+    for (int y = Math.Max(0, cy - 1); y <= Math.Min(h - 1, cy + 1); y++)
+        for (int x = Math.Max(0, cx - 1); x <= Math.Min(w - 1, cx + 1); x++)
+            if ((x != cx || y != cy) && alive[y, x]) n++;
+    return n;
+}
+--- tests
+1 5
+#
+===
+2 100
+##
+##
+===
+6 4
+.#....
+..#...
+###...
+......
+......
+......
+===
+3 0
+#.#
+.#.
+#.#

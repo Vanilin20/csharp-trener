@@ -1,0 +1,927 @@
+# Класи
+
+== Поля і методи
+
+### ant-class | Клас Ant
+need: class
+Напиши клас `Ant` з публічними полями `Name` (рядок) та `Food` (ціле) і двома методами:
+- `Collect(int amount)` додає їжу
+- `Info()` повертає рядок, як у прикладі
+--- main
+var a = new Ant();
+a.Name = "Мурко";
+a.Collect(3);
+a.Collect(4);
+Console.WriteLine(a.Info());
+--- out
+Мурко несе 7
+--- start
+class Ant
+{
+
+}
+--- sol
+class Ant
+{
+    public string Name;
+    public int Food;
+
+    public void Collect(int amount)
+    {
+        Food += amount;
+    }
+
+    public string Info()
+    {
+        return $"{Name} несе {Food}";
+    }
+}
+--- tests
+var a = new Ant { Name = "А" }; var b = new Ant { Name = "Б" }; a.Collect(1); b.Collect(10); Console.WriteLine(a.Info() + ", " + b.Info());
+===
+var a = new Ant { Name = "Соля", Food = 5 }; Console.WriteLine(a.Info());
+
+### dveri-class | Двері із замком
+need: class
+Клас `Door`: спочатку зачинені й замкнені. Методи `Unlock()`, `Lock()`, `Open()`, `Close()` нічого не повертають, а `State()` повертає `замкнено`, `зачинено` або `відчинено`.
+Замкнені двері не відчиняються, а відчинені не замикаються: такий виклик просто нічого не робить.
+--- main
+var d = new Door();
+Console.WriteLine(d.State());
+d.Open();
+Console.WriteLine(d.State());
+d.Unlock();
+Console.WriteLine(d.State());
+d.Open();
+Console.WriteLine(d.State());
+--- out
+замкнено
+замкнено
+зачинено
+відчинено
+--- start
+class Door
+{
+
+}
+--- sol
+class Door
+{
+    bool locked = true;
+    bool open;
+
+    public void Unlock() { locked = false; }
+    public void Lock() { if (!open) locked = true; }
+    public void Open() { if (!locked) open = true; }
+    public void Close() { open = false; }
+
+    public string State()
+    {
+        if (open) return "відчинено";
+        return locked ? "замкнено" : "зачинено";
+    }
+}
+--- tests
+var d = new Door(); d.Unlock(); d.Open(); d.Lock(); Console.WriteLine(d.State()); d.Close(); Console.WriteLine(d.State()); d.Lock(); Console.WriteLine(d.State());
+===
+var d = new Door(); d.Close(); d.Lock(); Console.WriteLine(d.State()); d.Unlock(); d.Unlock(); Console.WriteLine(d.State());
+
+### lichylnyk-class | Таймер перезарядки
+need: class
+Клас `Cooldown` з публічним полем `Duration` (`double`, секунди). Метод `Tick(double dt)` проживає `dt` секунд. Метод `Fire()` повертає `true` і починає перезарядку, якщо можна стріляти, інакше `false`. Спочатку стріляти можна.
+--- main
+var c = new Cooldown();
+c.Duration = 1.0;
+Console.WriteLine(c.Fire());
+Console.WriteLine(c.Fire());
+c.Tick(0.5);
+Console.WriteLine(c.Fire());
+c.Tick(0.5);
+Console.WriteLine(c.Fire());
+--- out
+True
+False
+False
+True
+--- start
+class Cooldown
+{
+
+}
+--- sol
+class Cooldown
+{
+    public double Duration;
+    double left;
+
+    public void Tick(double dt)
+    {
+        left -= dt;
+    }
+
+    public bool Fire()
+    {
+        if (left > 0) return false;
+        left = Duration;
+        return true;
+    }
+}
+--- tests
+var c = new Cooldown { Duration = 2 }; c.Tick(100); Console.WriteLine(c.Fire()); c.Tick(1); Console.WriteLine(c.Fire()); c.Tick(1); Console.WriteLine(c.Fire());
+===
+var c = new Cooldown { Duration = 0 }; Console.WriteLine(c.Fire()); Console.WriteLine(c.Fire());
+
+== Конструктори
+
+### zbroia | Зброя з конструктора
+need: конструктор
+Клас `Weapon` з полями `Name` і `Damage`, які задає конструктор `Weapon(string name, int damage)`. Від'ємний урон конструктор перетворює на 0. Метод `Describe()` повертає рядок, як у прикладі.
+--- main
+Console.WriteLine(new Weapon("Жало", 12).Describe());
+Console.WriteLine(new Weapon("Пір'їна", -5).Describe());
+--- out
+Жало (урон 12)
+Пір'їна (урон 0)
+--- start
+class Weapon
+{
+
+}
+--- sol
+class Weapon
+{
+    public string Name;
+    public int Damage;
+
+    public Weapon(string name, int damage)
+    {
+        Name = name;
+        Damage = Math.Max(0, damage);
+    }
+
+    public string Describe() => $"{Name} (урон {Damage})";
+}
+--- tests
+var w = new Weapon("Меч", 1); w.Damage += 4; Console.WriteLine(w.Describe()); Console.WriteLine(w.Name);
+
+### dva-konstruktory | Два способи створити
+need: конструктор, this
+Клас `Potion` з полями `Kind` і `Power`. Перший конструктор `Potion(string kind, int power)`, другий `Potion(string kind)` дає силу 10. Другий має викликати перший через `: this(...)`.
+--- main
+var a = new Potion("лікування", 25);
+var b = new Potion("отрута");
+Console.WriteLine($"{a.Kind} {a.Power}");
+Console.WriteLine($"{b.Kind} {b.Power}");
+--- out
+лікування 25
+отрута 10
+--- start
+class Potion
+{
+
+}
+--- sol
+class Potion
+{
+    public string Kind;
+    public int Power;
+
+    public Potion(string kind, int power)
+    {
+        Kind = kind;
+        Power = power;
+    }
+
+    public Potion(string kind) : this(kind, 10) { }
+}
+--- tests
+Console.WriteLine(new Potion("а").Power + new Potion("б", 5).Power);
+
+### readonly-id | Незмінний розмір
+need: readonly, конструктор
+Клас `Grid` отримує в конструкторі ширину і висоту. Вони лежать у `public readonly` полях `Width` і `Height`. Метод `Inside(int x, int y)` каже, чи є клітинка на полі. Метод `Index(int x, int y)` повертає номер клітинки, якщо рахувати рядками з 0.
+--- main
+var g = new Grid(5, 3);
+Console.WriteLine($"{g.Width}x{g.Height}");
+Console.WriteLine(g.Inside(4, 2) + " " + g.Inside(5, 0));
+Console.WriteLine(g.Index(2, 1));
+--- out
+5x3
+True False
+7
+--- start
+class Grid
+{
+
+}
+--- sol
+class Grid
+{
+    public readonly int Width;
+    public readonly int Height;
+
+    public Grid(int width, int height)
+    {
+        Width = width;
+        Height = height;
+    }
+
+    public bool Inside(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
+    public int Index(int x, int y) => y * Width + x;
+}
+--- tests
+var g = new Grid(1, 1); Console.WriteLine(g.Inside(0, 0) + " " + g.Inside(-1, 0) + " " + g.Inside(0, 1) + " " + g.Index(0, 0));
+===
+var g = new Grid(10, 10); Console.WriteLine(g.Index(9, 9) + " " + g.Inside(9, 10) + " " + g.Inside(3, -1));
+
+== Властивості
+
+### health | Здоров'я з межами
+need: властивість, private
+Клас `Health` з конструктором `Health(int max)`. Властивість `Value` спочатку дорівнює максимуму, читати її можна всім, а міняти лише зсередини (`private set`). Методи `Damage(int)` і `Heal(int)` тримають її між 0 і максимумом. Властивість `IsDead` лише для читання.
+--- main
+var h = new Health(100);
+h.Damage(30);
+Console.WriteLine(h.Value);
+h.Heal(500);
+Console.WriteLine(h.Value);
+h.Damage(999);
+Console.WriteLine($"{h.Value} {h.IsDead}");
+--- out
+70
+100
+0 True
+--- start
+class Health
+{
+
+}
+--- sol
+class Health
+{
+    readonly int max;
+    public int Value { get; private set; }
+    public bool IsDead => Value == 0;
+
+    public Health(int max)
+    {
+        this.max = max;
+        Value = max;
+    }
+
+    public void Damage(int n) { Value = Math.Clamp(Value - n, 0, max); }
+    public void Heal(int n) { Value = Math.Clamp(Value + n, 0, max); }
+}
+--- tests
+var h = new Health(1); Console.WriteLine(h.IsDead); h.Damage(1); Console.WriteLine(h.IsDead); h.Heal(1); Console.WriteLine(h.IsDead + " " + h.Value);
+===
+Console.WriteLine(typeof(Health).GetProperty("Value")?.SetMethod?.IsPublic == true ? "Value можна змінити ззовні" : "Value захищено");
+
+### temperatura | Градуси
+need: властивість, get, set
+Клас `Temperature` зберігає лише градуси Цельсія у властивості `Celsius` (`double`). Властивість `Fahrenheit` окремо нічого не зберігає: у `get` рахує `C * 9 / 5 + 32`, а в `set` перераховує назад і записує в `Celsius`.
+--- main
+var t = new Temperature();
+t.Celsius = 100;
+Console.WriteLine(t.Fahrenheit);
+t.Fahrenheit = 32;
+Console.WriteLine(t.Celsius);
+--- out
+212
+0
+--- start
+class Temperature
+{
+
+}
+--- sol
+class Temperature
+{
+    public double Celsius { get; set; }
+
+    public double Fahrenheit
+    {
+        get { return Celsius * 9 / 5 + 32; }
+        set { Celsius = (value - 32) * 5 / 9; }
+    }
+}
+--- tests
+var t = new Temperature { Fahrenheit = 212 }; Console.WriteLine(t.Celsius); t.Celsius = -40; Console.WriteLine(t.Fahrenheit);
+
+### riven | Рівень росте сам
+need: властивість
+Клас `Hero`: властивості `Level` (спочатку 1) і `Xp` (спочатку 0), ззовні лише читаються. Метод `AddXp(int amount)` додає досвід. Щоб перейти з рівня `L` на наступний, треба `L * 100` досвіду, він витрачається. За один раз можна піднятися на кілька рівнів.
+--- main
+var h = new Hero();
+h.AddXp(50);
+Console.WriteLine($"{h.Level} {h.Xp}");
+h.AddXp(60);
+Console.WriteLine($"{h.Level} {h.Xp}");
+h.AddXp(500);
+Console.WriteLine($"{h.Level} {h.Xp}");
+--- out
+1 50
+2 10
+4 10
+--- start
+class Hero
+{
+
+}
+--- sol
+class Hero
+{
+    public int Level { get; private set; } = 1;
+    public int Xp { get; private set; }
+
+    public void AddXp(int amount)
+    {
+        Xp += amount;
+        while (Xp >= Level * 100)
+        {
+            Xp -= Level * 100;
+            Level++;
+        }
+    }
+}
+--- tests
+var h = new Hero(); h.AddXp(100); Console.WriteLine($"{h.Level} {h.Xp}"); h.AddXp(199); Console.WriteLine($"{h.Level} {h.Xp}"); h.AddXp(1); Console.WriteLine($"{h.Level} {h.Xp}");
+===
+var h = new Hero(); h.AddXp(4500); Console.WriteLine($"{h.Level} {h.Xp}");
+
+== static
+
+### lichba-obiektiv | Скільки створено
+need: static
+Клас `Enemy` рахує, скільки ворогів створено: `static` властивість `Count`. Кожен ворог під час створення отримує номер `Id`: перший 1, другий 2 і далі.
+--- main
+var a = new Enemy();
+var b = new Enemy();
+Console.WriteLine($"{a.Id} {b.Id}");
+Console.WriteLine(Enemy.Count);
+--- out
+1 2
+2
+--- start
+class Enemy
+{
+
+}
+--- sol
+class Enemy
+{
+    public static int Count { get; private set; }
+    public int Id { get; }
+
+    public Enemy()
+    {
+        Count++;
+        Id = Count;
+    }
+}
+--- tests
+Console.WriteLine(Enemy.Count); for (int i = 0; i < 5; i++) new Enemy(); Console.WriteLine(Enemy.Count + " " + new Enemy().Id);
+
+### singleton | Один на всю гру
+need: static, private
+Клас `Bank` має існувати в одному екземплярі: конструктор `private`, а об'єкт дістають через `Bank.Instance`. Є метод `Add(int)` і властивість `Gold`.
+Такий прийом часто трапляється в Unity, він зветься Singleton.
+--- main
+Bank.Instance.Add(50);
+Bank.Instance.Add(20);
+Console.WriteLine(Bank.Instance.Gold);
+Console.WriteLine(Bank.Instance == Bank.Instance);
+--- out
+70
+True
+--- start
+class Bank
+{
+
+}
+--- sol
+class Bank
+{
+    public static Bank Instance { get; } = new Bank();
+    public int Gold { get; private set; }
+
+    private Bank() { }
+
+    public void Add(int n) { Gold += n; }
+}
+--- tests
+Console.WriteLine(typeof(Bank).GetConstructors().Length == 0 ? "new Bank() закрито" : "Bank можна створити ззовні"); Bank.Instance.Add(-5); Console.WriteLine(Bank.Instance.Gold);
+
+== Об'єкти разом
+
+### boi-klasiv | Двоє б'ються
+need: class
+Клас `Fighter` з конструктором `Fighter(string name, int hp, int damage)`, властивостями `Name`, `Hp`, `IsAlive` і методом `Attack(Fighter other)`, який знімає іншому здоров'я (не нижче 0). Мертвий боєць не б'є.
+--- main
+var ant = new Fighter("Мураха", 30, 10);
+var bug = new Fighter("Жук", 25, 8);
+while (ant.IsAlive && bug.IsAlive)
+{
+    ant.Attack(bug);
+    bug.Attack(ant);
+}
+Console.WriteLine($"{ant.Name} {ant.Hp}, {bug.Name} {bug.Hp}");
+--- out
+Мураха 14, Жук 0
+--- start
+class Fighter
+{
+
+}
+--- sol
+class Fighter
+{
+    public string Name { get; }
+    public int Hp { get; private set; }
+    public bool IsAlive => Hp > 0;
+    readonly int damage;
+
+    public Fighter(string name, int hp, int damage)
+    {
+        Name = name;
+        Hp = hp;
+        this.damage = damage;
+    }
+
+    public void Attack(Fighter other)
+    {
+        if (!IsAlive) return;
+        other.Hp = Math.Max(0, other.Hp - damage);
+    }
+}
+--- tests
+var a = new Fighter("А", 1, 100); var b = new Fighter("Б", 50, 1); a.Attack(b); Console.WriteLine(b.Hp + " " + b.IsAlive); b.Attack(a); Console.WriteLine(a.Hp + " " + a.IsAlive);
+
+### spysok-obiektiv | Загін
+need: List
+Клас `Ant` з конструктором `Ant(string name, int power)` і класом `Squad`, що тримає список мурах. У `Squad`: `Add(Ant ant)`, властивість `Power` (сума сил), метод `Strongest()`, який повертає найсильнішу мураху або `null`, якщо загін порожній.
+--- main
+var s = new Squad();
+Console.WriteLine(s.Strongest() == null);
+s.Add(new Ant("Соля", 5));
+s.Add(new Ant("Бурко", 9));
+Console.WriteLine($"{s.Power} {s.Strongest().Name}");
+--- out
+True
+14 Бурко
+--- start
+class Ant
+{
+
+}
+
+class Squad
+{
+
+}
+--- sol
+class Ant
+{
+    public string Name { get; }
+    public int Power { get; }
+
+    public Ant(string name, int power)
+    {
+        Name = name;
+        Power = power;
+    }
+}
+
+class Squad
+{
+    readonly List<Ant> ants = new List<Ant>();
+
+    public void Add(Ant ant) { ants.Add(ant); }
+
+    public int Power
+    {
+        get
+        {
+            int sum = 0;
+            foreach (Ant a in ants) sum += a.Power;
+            return sum;
+        }
+    }
+
+    public Ant Strongest()
+    {
+        Ant best = null;
+        foreach (Ant a in ants)
+            if (best == null || a.Power > best.Power) best = a;
+        return best;
+    }
+}
+--- tests
+var s = new Squad(); Console.WriteLine(s.Power); s.Add(new Ant("А", -3)); s.Add(new Ant("Б", -1)); Console.WriteLine(s.Power + " " + s.Strongest().Name);
+===
+var a = new Squad(); var b = new Squad(); a.Add(new Ant("Х", 1)); Console.WriteLine(a.Power + " " + b.Power);
+
+### tostring | Гарний вивід об'єкта
+need: override
+Клас `Item` з конструктором `Item(string name, int count)`. Перевизнач `ToString()`, щоб `Console.WriteLine(item)` виводив `назва xN`, а якщо предмет один, лише назву.
+--- main
+Console.WriteLine(new Item("стріла", 20));
+Console.WriteLine(new Item("мапа", 1));
+--- out
+стріла x20
+мапа
+--- start
+class Item
+{
+
+}
+--- sol
+class Item
+{
+    readonly string name;
+    readonly int count;
+
+    public Item(string name, int count)
+    {
+        this.name = name;
+        this.count = count;
+    }
+
+    public override string ToString() => count == 1 ? name : $"{name} x{count}";
+}
+--- tests
+Console.WriteLine(string.Join(", ", new[] { new Item("а", 0), new Item("б", 1), new Item("в", 2) }.Select(i => i.ToString())));
+
+== Подумати
+
+### zviazanyi | Власний список
+tag: олімп
+ban: List, LinkedList, масив
+Напиши клас `Chain`: список цілих чисел без `List` і без масивів. Кожне число лежить у вузлі, який знає наступний вузол.
+- `Add(int value)` додає в кінець
+- `Remove(int value)` прибирає перше таке число і повертає, чи знайшло
+- `Reverse()` розвертає список, не створюючи нових вузлів
+- `ToString()` числа через ` -> `, а для порожнього `порожньо`
+--- main
+var c = new Chain();
+c.Add(1);
+c.Add(2);
+c.Add(3);
+Console.WriteLine(c);
+c.Reverse();
+Console.WriteLine(c);
+Console.WriteLine(c.Remove(2) + " " + c);
+--- out
+1 -> 2 -> 3
+3 -> 2 -> 1
+True 3 -> 1
+--- start
+class Chain
+{
+
+}
+--- sol
+class Chain
+{
+    class Node
+    {
+        public int Value;
+        public Node Next;
+    }
+
+    Node head;
+
+    public void Add(int value)
+    {
+        var node = new Node { Value = value };
+        if (head == null) { head = node; return; }
+        Node n = head;
+        while (n.Next != null) n = n.Next;
+        n.Next = node;
+    }
+
+    public bool Remove(int value)
+    {
+        Node prev = null;
+        for (Node n = head; n != null; prev = n, n = n.Next)
+        {
+            if (n.Value != value) continue;
+            if (prev == null) head = n.Next;
+            else prev.Next = n.Next;
+            return true;
+        }
+        return false;
+    }
+
+    public void Reverse()
+    {
+        Node prev = null;
+        while (head != null)
+        {
+            Node next = head.Next;
+            head.Next = prev;
+            prev = head;
+            head = next;
+        }
+        head = prev;
+    }
+
+    public override string ToString()
+    {
+        if (head == null) return "порожньо";
+        string s = head.Value.ToString();
+        for (Node n = head.Next; n != null; n = n.Next) s += " -> " + n.Value;
+        return s;
+    }
+}
+--- tests
+var c = new Chain(); Console.WriteLine(c); Console.WriteLine(c.Remove(1)); c.Reverse(); c.Add(5); c.Reverse(); Console.WriteLine(c); Console.WriteLine(c.Remove(5) + " " + c);
+===
+var c = new Chain(); foreach (int x in new[] { 1, 1, 2, 1 }) c.Add(x); c.Remove(1); Console.WriteLine(c); c.Reverse(); c.Add(9); Console.WriteLine(c); c.Remove(9); c.Add(7); Console.WriteLine(c);
+
+### invent-1 | Проєкт: інвентар, крок 1
+tag: проєкт
+need: class, List
+Збираємо справжній інвентар у три кроки, твій код переходить з кроку в крок.
+Крок 1. Клас `Slot` з властивостями `Item` (рядок) і `Count`. Клас `Inventory` з конструктором `Inventory(int size)`, де `size` це найбільша кількість слотів:
+- `bool Add(string item, int count)`: якщо такий предмет уже є, збільшує його кількість; якщо немає, займає новий слот. Коли вільного слота немає, повертає `false`
+- `int Count(string item)`: скільки такого предмета, 0 якщо немає
+- `ToString()`: `меч x1, стріла x20` або `порожньо`
+--- main
+var inv = new Inventory(2);
+Console.WriteLine(inv);
+inv.Add("меч", 1);
+inv.Add("стріла", 15);
+inv.Add("стріла", 5);
+Console.WriteLine(inv.Add("щит", 1));
+Console.WriteLine(inv);
+Console.WriteLine(inv.Count("стріла") + " " + inv.Count("щит"));
+--- out
+порожньо
+False
+меч x1, стріла x20
+20 0
+--- start
+class Slot
+{
+
+}
+
+class Inventory
+{
+
+}
+--- sol
+class Slot
+{
+    public string Item { get; }
+    public int Count { get; set; }
+
+    public Slot(string item, int count)
+    {
+        Item = item;
+        Count = count;
+    }
+}
+
+class Inventory
+{
+    readonly int size;
+    readonly List<Slot> slots = new List<Slot>();
+
+    public Inventory(int size) { this.size = size; }
+
+    Slot Find(string item)
+    {
+        foreach (Slot s in slots) if (s.Item == item) return s;
+        return null;
+    }
+
+    public bool Add(string item, int count)
+    {
+        Slot s = Find(item);
+        if (s != null) { s.Count += count; return true; }
+        if (slots.Count >= size) return false;
+        slots.Add(new Slot(item, count));
+        return true;
+    }
+
+    public int Count(string item)
+    {
+        Slot s = Find(item);
+        return s == null ? 0 : s.Count;
+    }
+
+    public override string ToString()
+    {
+        if (slots.Count == 0) return "порожньо";
+        var parts = new List<string>();
+        foreach (Slot s in slots) parts.Add($"{s.Item} x{s.Count}");
+        return string.Join(", ", parts);
+    }
+}
+--- tests
+var i = new Inventory(0); Console.WriteLine(i.Add("а", 1) + " " + i);
+===
+var i = new Inventory(3); i.Add("а", 1); i.Add("б", 2); i.Add("в", 3); Console.WriteLine(i.Add("б", 8) + " " + i.Add("г", 1) + " " + i);
+
+### invent-2 | Проєкт: інвентар, крок 2
+tag: проєкт
+from: invent-1
+Крок 2. Додай до свого інвентаря:
+- `bool Remove(string item, int count)`: забирає предмети. Якщо їх менше, ніж просять, нічого не міняє і повертає `false`. Порожній слот зникає
+- `void Swap(int a, int b)`: міняє місцями слоти за номерами (з 0). Якщо номера немає, нічого не робить
+- властивість `Free`: скільки вільних слотів
+--- main
+var inv = new Inventory(3);
+inv.Add("меч", 1);
+inv.Add("стріла", 20);
+Console.WriteLine(inv.Remove("стріла", 25) + " " + inv);
+Console.WriteLine(inv.Remove("меч", 1) + " " + inv);
+inv.Add("мапа", 1);
+inv.Swap(0, 1);
+Console.WriteLine(inv);
+Console.WriteLine(inv.Free);
+--- out
+False меч x1, стріла x20
+True стріла x20
+мапа x1, стріла x20
+1
+--- sol
+class Slot
+{
+    public string Item { get; }
+    public int Count { get; set; }
+
+    public Slot(string item, int count)
+    {
+        Item = item;
+        Count = count;
+    }
+}
+
+class Inventory
+{
+    readonly int size;
+    readonly List<Slot> slots = new List<Slot>();
+
+    public int Free => size - slots.Count;
+
+    public Inventory(int size) { this.size = size; }
+
+    Slot Find(string item)
+    {
+        foreach (Slot s in slots) if (s.Item == item) return s;
+        return null;
+    }
+
+    public bool Add(string item, int count)
+    {
+        Slot s = Find(item);
+        if (s != null) { s.Count += count; return true; }
+        if (Free == 0) return false;
+        slots.Add(new Slot(item, count));
+        return true;
+    }
+
+    public bool Remove(string item, int count)
+    {
+        Slot s = Find(item);
+        if (s == null || s.Count < count) return false;
+        s.Count -= count;
+        if (s.Count == 0) slots.Remove(s);
+        return true;
+    }
+
+    public void Swap(int a, int b)
+    {
+        if (a < 0 || b < 0 || a >= slots.Count || b >= slots.Count) return;
+        Slot t = slots[a];
+        slots[a] = slots[b];
+        slots[b] = t;
+    }
+
+    public int Count(string item)
+    {
+        Slot s = Find(item);
+        return s == null ? 0 : s.Count;
+    }
+
+    public override string ToString()
+    {
+        if (slots.Count == 0) return "порожньо";
+        var parts = new List<string>();
+        foreach (Slot s in slots) parts.Add($"{s.Item} x{s.Count}");
+        return string.Join(", ", parts);
+    }
+}
+--- tests
+var i = new Inventory(1); Console.WriteLine(i.Remove("а", 1) + " " + i.Free); i.Add("а", 3); Console.WriteLine(i.Remove("а", 3) + " " + i + " " + i.Free); Console.WriteLine(i.Add("б", 1));
+===
+var i = new Inventory(5); i.Add("а", 1); i.Add("б", 1); i.Swap(0, 7); i.Swap(-1, 0); Console.WriteLine(i); i.Swap(1, 0); Console.WriteLine(i + " " + i.Free);
+
+### invent-3 | Проєкт: інвентар, крок 3
+tag: проєкт
+from: invent-2
+Крок 3. Предмети тепер складаються в стоси. Константа в `Inventory`: `public const int MaxStack = 10`. В одному слоті не більше 10 штук.
+- `Add` спершу доповнює неповні стоси, потім займає нові слоти. Тепер він повертає `int`: скільки штук не влізло (0, якщо влізло все)
+- `Remove` забирає з останніх стосів, `Count` рахує по всіх
+- решта працює, як раніше
+--- main
+var inv = new Inventory(3);
+Console.WriteLine(inv.Add("стріла", 14));
+Console.WriteLine(inv);
+Console.WriteLine(inv.Add("стріла", 20));
+Console.WriteLine(inv);
+inv.Remove("стріла", 13);
+Console.WriteLine(inv + ", разом " + inv.Count("стріла"));
+--- out
+0
+стріла x10, стріла x4
+4
+стріла x10, стріла x10, стріла x10
+стріла x10, стріла x7, разом 17
+--- sol
+class Slot
+{
+    public string Item { get; }
+    public int Count { get; set; }
+
+    public Slot(string item, int count)
+    {
+        Item = item;
+        Count = count;
+    }
+}
+
+class Inventory
+{
+    public const int MaxStack = 10;
+    readonly int size;
+    readonly List<Slot> slots = new List<Slot>();
+
+    public int Free => size - slots.Count;
+
+    public Inventory(int size) { this.size = size; }
+
+    public int Add(string item, int count)
+    {
+        foreach (Slot s in slots)
+        {
+            if (s.Item != item) continue;
+            int put = Math.Min(count, MaxStack - s.Count);
+            s.Count += put;
+            count -= put;
+        }
+        while (count > 0 && Free > 0)
+        {
+            int put = Math.Min(count, MaxStack);
+            slots.Add(new Slot(item, put));
+            count -= put;
+        }
+        return count;
+    }
+
+    public bool Remove(string item, int count)
+    {
+        if (Count(item) < count) return false;
+        for (int i = slots.Count - 1; i >= 0 && count > 0; i--)
+        {
+            if (slots[i].Item != item) continue;
+            int take = Math.Min(count, slots[i].Count);
+            slots[i].Count -= take;
+            count -= take;
+            if (slots[i].Count == 0) slots.RemoveAt(i);
+        }
+        return true;
+    }
+
+    public void Swap(int a, int b)
+    {
+        if (a < 0 || b < 0 || a >= slots.Count || b >= slots.Count) return;
+        Slot t = slots[a];
+        slots[a] = slots[b];
+        slots[b] = t;
+    }
+
+    public int Count(string item)
+    {
+        int sum = 0;
+        foreach (Slot s in slots) if (s.Item == item) sum += s.Count;
+        return sum;
+    }
+
+    public override string ToString()
+    {
+        if (slots.Count == 0) return "порожньо";
+        var parts = new List<string>();
+        foreach (Slot s in slots) parts.Add($"{s.Item} x{s.Count}");
+        return string.Join(", ", parts);
+    }
+}
+--- tests
+var i = new Inventory(2); Console.WriteLine(i.Add("а", 10) + " " + i.Add("б", 3) + " " + i.Add("а", 1) + " " + i.Add("б", 9)); Console.WriteLine(i); Console.WriteLine(Inventory.MaxStack);
+===
+var i = new Inventory(4); i.Add("а", 25); Console.WriteLine(i.Remove("а", 26) + " " + i); Console.WriteLine(i.Remove("а", 25) + " " + i + " " + i.Free);
+===
+var i = new Inventory(4); i.Add("а", 12); i.Add("б", 5); i.Add("а", 9); Console.WriteLine(i); i.Remove("а", 3); Console.WriteLine(i);

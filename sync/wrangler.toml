@@ -1,0 +1,10 @@
+name = "csharp-trener"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+ORIGINS = "https://vanilin20.github.io,http://localhost:5188"
+
+# Двічі на годину дивиться, кому час нагадати
+[triggers]
+crons = ["0,30 * * * *"]

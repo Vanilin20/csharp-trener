@@ -1,0 +1,25 @@
+# Після кожного push: перевіряє рушій і всі задачі, збирає апку й викладає на GitHub Pages.
+name: pages
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    env: { UseArtifactsOutput: "true", ArtifactsPath: "${{ github.workspace }}/artifacts", DOTNET_CLI_TELEMETRY_OPTOUT: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-fund --no-audit && npm test
+      - run: dotnet build src/Verify -c Release -v q
+      - run: artifacts/bin/Verify/release/Verify --self
+      - run: artifacts/bin/Verify/release/Verify tasks -o web/tasks.json
+      - run: dotnet publish src/Runner -c Release -v q && node tools/build.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: d
+        uses: actions/deploy-pages@v4

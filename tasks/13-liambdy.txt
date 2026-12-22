@@ -1,0 +1,338 @@
+# Делегати, лямбди, події
+
+== Action і Func
+
+### dii | Повтори дію
+need: Action, лямбда
+Напиши `static class Do` з методом `Times(int n, Action<int> action)`, який викликає дію `n` разів і передає їй номер від 1. Потім у коді програми виклич його з лямбдою, що виводить `Хвиля N`. Скільки разів, зчитай.
+--- in
+3
+--- out
+Хвиля 1
+Хвиля 2
+Хвиля 3
+--- sol
+int n = int.Parse(Console.ReadLine());
+Do.Times(n, i => Console.WriteLine($"Хвиля {i}"));
+
+static class Do
+{
+    public static void Times(int n, Action<int> action)
+    {
+        for (int i = 1; i <= n; i++) action(i);
+    }
+}
+--- tests
+1
+===
+5
+
+### filtr | Власний фільтр
+need: Func
+ban: Where
+Напиши `static class Filter` з методом `Keep(List<int> items, Func<int, bool> rule)`, що повертає новий список лише з тих чисел, для яких правило дає `true`.
+--- main
+var a = new List<int> { 1, 2, 3, 4, 5, 6 };
+Console.WriteLine(string.Join(" ", Filter.Keep(a, x => x % 2 == 0)));
+Console.WriteLine(string.Join(" ", Filter.Keep(a, x => x > 4)));
+--- out
+2 4 6
+5 6
+--- start
+static class Filter
+{
+
+}
+--- sol
+static class Filter
+{
+    public static List<int> Keep(List<int> items, Func<int, bool> rule)
+    {
+        var res = new List<int>();
+        foreach (int x in items) if (rule(x)) res.Add(x);
+        return res;
+    }
+}
+--- tests
+var a = new List<int> { 5, -5 }; Console.WriteLine(Filter.Keep(a, x => false).Count + " " + Filter.Keep(a, x => true).Count + " " + a.Count);
+
+### slovnyk-dii | Команди замість switch
+need: Dictionary, Func, лямбда
+ban: switch, if
+Зчитай рядок `число операція число`, наприклад `6 * 7`. Операції `+ - * max` тримай у `Dictionary<string, Func<int, int, int>>` і виклич потрібну. Без `if` і `switch`.
+--- in
+6 * 7
+--- out
+42
+--- sol
+var ops = new Dictionary<string, Func<int, int, int>>
+{
+    ["+"] = (a, b) => a + b,
+    ["-"] = (a, b) => a - b,
+    ["*"] = (a, b) => a * b,
+    ["max"] = (a, b) => Math.Max(a, b),
+};
+string[] p = Console.ReadLine().Split(' ');
+Console.WriteLine(ops[p[1]](int.Parse(p[0]), int.Parse(p[2])));
+--- tests
+2 + 2
+===
+5 - 9
+===
+3 max 8
+
+== Лямбди
+
+### sort-liambda | Сортуй як скажу
+need: лямбда, Sort
+Зчитай слова одним рядком. Посортуй список через `Sort` з лямбдою: спершу коротші, а однакові за довжиною за абеткою. Виведи через пробіл.
+--- in
+оса жук мураха їж бджола
+--- out
+їж жук оса бджола мураха
+--- sol
+var words = new List<string>(Console.ReadLine().Split(' '));
+words.Sort((a, b) => a.Length != b.Length ? a.Length.CompareTo(b.Length) : string.CompareOrdinal(a, b));
+Console.WriteLine(string.Join(" ", words));
+--- tests
+в б а
+===
+ккк кк к
+===
+один
+
+### zamykannia | Лічильник без класу
+need: Func, лямбда
+Напиши `static class Counter` з методом `Func<int> Create(int step)`. Він повертає функцію, яка щоразу видає число, більше на `step`: `step`, потім `2 * step` і далі. Два лічильники не заважають один одному.
+Лямбда пам'ятає змінну, біля якої її створили. Це і є замикання.
+--- main
+var a = Counter.Create(1);
+var b = Counter.Create(10);
+Console.WriteLine($"{a()} {a()} {b()} {a()} {b()}");
+--- out
+1 2 10 3 20
+--- start
+static class Counter
+{
+
+}
+--- sol
+static class Counter
+{
+    public static Func<int> Create(int step)
+    {
+        int value = 0;
+        return () => value += step;
+    }
+}
+--- tests
+var c = Counter.Create(-2); c(); c(); Console.WriteLine(c());
+
+### konveier | Ланцюжок бонусів
+need: Func, лямбда
+Клас `Damage`: `Add(Func<int, int> mod)` додає модифікатор урону, `Calculate(int baseDamage)` проганяє число через усі модифікатори по черзі.
+У програмі зчитай базовий урон і додай лямбдами два модифікатори: спершу плюс 5, потім подвоєння. Виведи результат.
+--- in
+10
+--- out
+30
+--- sol
+int d = int.Parse(Console.ReadLine());
+var damage = new Damage();
+damage.Add(x => x + 5);
+damage.Add(x => x * 2);
+Console.WriteLine(damage.Calculate(d));
+
+class Damage
+{
+    readonly List<Func<int, int>> mods = new List<Func<int, int>>();
+
+    public void Add(Func<int, int> mod) { mods.Add(mod); }
+
+    public int Calculate(int baseDamage)
+    {
+        foreach (var mod in mods) baseDamage = mod(baseDamage);
+        return baseDamage;
+    }
+}
+--- tests
+0
+===
+-5
+===
+95
+
+== Події
+
+### podiia-smert | Подія смерті
+need: event
+Клас `Enemy` з конструктором `Enemy(int hp)`, методом `Hit(int damage)` і подією `event Action Died`. Подія спрацьовує один раз, коли здоров'я вперше дійшло до 0 або нижче. Якщо на подію ніхто не підписався, програма не падає.
+--- main
+var e = new Enemy(10);
+e.Died += () => Console.WriteLine("+50 досвіду");
+e.Died += () => Console.WriteLine("Випав меч");
+e.Hit(4);
+e.Hit(6);
+e.Hit(1);
+--- out
++50 досвіду
+Випав меч
+--- start
+class Enemy
+{
+
+}
+--- sol
+class Enemy
+{
+    int hp;
+    public event Action Died;
+
+    public Enemy(int hp) { this.hp = hp; }
+
+    public void Hit(int damage)
+    {
+        if (hp <= 0) return;
+        hp -= damage;
+        if (hp <= 0) Died?.Invoke();
+    }
+}
+--- tests
+new Enemy(1).Hit(5); int n = 0; var e = new Enemy(3); e.Died += () => n++; e.Hit(1); Console.Write(n); e.Hit(1); Console.Write(n); e.Hit(1); Console.Write(n); e.Hit(1); Console.WriteLine(n);
+
+### podiia-dani | Подія з даними
+need: event
+Клас `Wallet` з властивістю `Gold` і методом `Add(int n)`. Подія `event Action<int, int> Changed` передає старе і нове значення, але лише коли сума справді змінилася.
+--- main
+var w = new Wallet();
+w.Changed += (was, now) => Console.WriteLine($"{was} -> {now}");
+w.Add(10);
+w.Add(0);
+w.Add(-3);
+--- out
+0 -> 10
+10 -> 7
+--- start
+class Wallet
+{
+
+}
+--- sol
+class Wallet
+{
+    public int Gold { get; private set; }
+    public event Action<int, int> Changed;
+
+    public void Add(int n)
+    {
+        if (n == 0) return;
+        int was = Gold;
+        Gold += n;
+        Changed?.Invoke(was, Gold);
+    }
+}
+--- tests
+var w = new Wallet(); w.Add(5); string log = ""; Action<int, int> f = (a, b) => log += a + b + ";"; w.Changed += f; w.Add(1); w.Changed -= f; w.Add(1); Console.WriteLine(log + w.Gold);
+
+### vidpyska | Вчасно відписатися
+need: event, -=
+Є клас `Game` з подією `Tick`. Напиши клас `Bomb` з конструктором `Bomb(Game game, int ticks)`: він підписується на `Tick`, рахує і через `ticks` разів виводить `Бум!`. Після вибуху бомба відписується через `-=`, щоб не слухати далі. Властивість `Game.Listeners` вже показує кількість підписаних.
+--- main
+var g = new Game();
+new Bomb(g, 2);
+new Bomb(g, 3);
+for (int i = 1; i <= 4; i++)
+{
+    g.Update();
+    Console.WriteLine($"{i}: слухачів {g.Listeners}");
+}
+--- out
+1: слухачів 2
+Бум!
+2: слухачів 1
+Бум!
+3: слухачів 0
+4: слухачів 0
+--- start
+class Game
+{
+    public event Action Tick;
+    public int Listeners => Tick?.GetInvocationList().Length ?? 0;
+    public void Update() { Tick?.Invoke(); }
+}
+
+class Bomb
+{
+
+}
+--- sol
+class Game
+{
+    public event Action Tick;
+    public int Listeners => Tick?.GetInvocationList().Length ?? 0;
+    public void Update() { Tick?.Invoke(); }
+}
+
+class Bomb
+{
+    readonly Game game;
+    int left;
+
+    public Bomb(Game game, int ticks)
+    {
+        this.game = game;
+        left = ticks;
+        game.Tick += OnTick;
+    }
+
+    void OnTick()
+    {
+        left--;
+        if (left > 0) return;
+        Console.WriteLine("Бум!");
+        game.Tick -= OnTick;
+    }
+}
+--- tests
+var g = new Game(); g.Update(); new Bomb(g, 1); Console.WriteLine(g.Listeners); g.Update(); g.Update(); Console.WriteLine(g.Listeners);
+
+== Подумати
+
+### memo | Пам'ять для функції
+tag: олімп
+need: Func, Dictionary, лямбда
+Напиши `static class Memo` з методом `Func<int, long> Make(Func<Func<int, long>, int, long> body)`. Він робить з рекурсивної функції таку, що запам'ятовує вже пораховані відповіді. Перший параметр `body` це сама функція, яку можна викликати рекурсивно.
+Без пам'яті 80-те число Фібоначчі рахувалося б роками.
+--- main
+var fib = Memo.Make((self, n) => n < 2 ? n : self(n - 1) + self(n - 2));
+Console.WriteLine(fib(10));
+Console.WriteLine(fib(80));
+--- out
+55
+23416728348467685
+--- start
+static class Memo
+{
+
+}
+--- sol
+static class Memo
+{
+    public static Func<int, long> Make(Func<Func<int, long>, int, long> body)
+    {
+        var known = new Dictionary<int, long>();
+        Func<int, long> self = null;
+        self = n =>
+        {
+            if (known.TryGetValue(n, out long v)) return v;
+            v = body(self, n);
+            known[n] = v;
+            return v;
+        };
+        return self;
+    }
+}
+--- tests
+int calls = 0; var f = Memo.Make((self, n) => { calls++; return n == 0 ? 1 : 2 * self(n - 1); }); Console.WriteLine(f(20) + " " + calls); f(20); f(10); Console.WriteLine(calls);
+===
+var ways = Memo.Make((self, n) => n < 0 ? 0 : n == 0 ? 1 : self(n - 1) + self(n - 2) + self(n - 3)); Console.WriteLine(ways(60));

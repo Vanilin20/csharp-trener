@@ -1,0 +1,348 @@
+# Умови
+
+== if та else
+
+### zhyvyi | Живий чи ні
+need: if
+Зчитай здоров'я героя, ціле число. Якщо воно більше за 0, виведи `Живий`, інакше `Кінець гри`.
+--- in
+10
+--- out
+Живий
+--- sol
+int hp = int.Parse(Console.ReadLine());
+if (hp > 0) Console.WriteLine("Живий");
+else Console.WriteLine("Кінець гри");
+--- tests
+0
+===
+-3
+===
+1
+
+### stan | Колір смужки здоров'я
+need: if, else
+Зчитай поточне здоров'я і максимум. Виведи колір смужки:
+- більше 60% максимуму: `зелена`
+- від 30% до 60% включно: `жовта`
+- менше 30%: `червона`
+
+Візьми ланцюжок `if / else if / else`.
+--- in
+45
+100
+--- out
+жовта
+--- sol
+int hp = int.Parse(Console.ReadLine());
+int max = int.Parse(Console.ReadLine());
+int p = hp * 100;
+if (p > 60 * max) Console.WriteLine("зелена");
+else if (p >= 30 * max) Console.WriteLine("жовта");
+else Console.WriteLine("червона");
+--- tests
+60
+100
+===
+61
+100
+===
+30
+100
+===
+29
+100
+===
+3
+10
+===
+50
+50
+
+### kupivlia | Крамниця
+Зчитай гроші гравця і ціну меча. Якщо грошей вистачає, виведи `Куплено, залишок: X`. Якщо ні, виведи `Бракує: X`.
+--- in
+100
+80
+--- out
+Куплено, залишок: 20
+--- sol
+int money = int.Parse(Console.ReadLine());
+int price = int.Parse(Console.ReadLine());
+if (money >= price) Console.WriteLine($"Куплено, залишок: {money - price}");
+else Console.WriteLine($"Бракує: {price - money}");
+--- tests
+50
+80
+===
+80
+80
+===
+0
+1
+
+== Логічні оператори
+
+### dveri | Зачинені двері
+need: &&
+Двері відчиняються, якщо в гравця є ключ і рівень не нижчий за 5. Зчитай `так` або `ні` (чи є ключ) і рівень. Виведи `Відчинено` або `Зачинено`.
+Візьми одну умову з `&&`.
+--- in
+так
+5
+--- out
+Відчинено
+--- sol
+bool key = Console.ReadLine() == "так";
+int level = int.Parse(Console.ReadLine());
+if (key && level >= 5) Console.WriteLine("Відчинено");
+else Console.WriteLine("Зачинено");
+--- tests
+так
+4
+===
+ні
+10
+===
+ні
+1
+
+### bezpeka | Небезпечна клітинка
+need: ||
+На полі 10×10 координати йдуть від 0 до 9. Зчитай `x` і `y`. Якщо клітинка поза полем, виведи `За межами`, інакше `На полі`.
+Візьми `||`.
+--- in
+3
+10
+--- out
+За межами
+--- sol
+int x = int.Parse(Console.ReadLine());
+int y = int.Parse(Console.ReadLine());
+if (x < 0 || x > 9 || y < 0 || y > 9) Console.WriteLine("За межами");
+else Console.WriteLine("На полі");
+--- tests
+0
+0
+===
+9
+9
+===
+-1
+5
+===
+10
+0
+===
+4
+-1
+
+### vysokosnyi | Високосний рік
+Рік високосний, якщо ділиться на 4, але не ділиться на 100. Виняток: якщо ділиться на 400, то теж високосний.
+Зчитай рік і виведи `так` або `ні`.
+--- in
+2028
+--- out
+так
+--- sol
+int y = int.Parse(Console.ReadLine());
+bool leap = y % 4 == 0 && y % 100 != 0 || y % 400 == 0;
+if (leap) Console.WriteLine("так");
+else Console.WriteLine("ні");
+--- tests
+2000
+===
+1900
+===
+2026
+===
+2100
+===
+2400
+
+== switch
+
+### napriam | Команди руху
+need: switch
+Гравець стоїть у точці (0, 0). Зчитай одну літеру: `w` вгору (y + 1), `s` вниз (y - 1), `a` вліво (x - 1), `d` вправо (x + 1). Виведи нові координати через пробіл, а для іншої літери `Невідома команда`.
+Візьми `switch`.
+--- in
+w
+--- out
+0 1
+--- sol
+int x = 0, y = 0;
+bool ok = true;
+switch (Console.ReadLine())
+{
+    case "w": y++; break;
+    case "s": y--; break;
+    case "a": x--; break;
+    case "d": x++; break;
+    default: ok = false; break;
+}
+if (ok) Console.WriteLine($"{x} {y}");
+else Console.WriteLine("Невідома команда");
+--- tests
+a
+===
+s
+===
+d
+===
+q
+
+### pora-roku | Пора року
+need: switch
+Зчитай номер місяця від 1 до 12 і виведи `зима`, `весна`, `літо` або `осінь`. Для іншого числа виведи `немає такого місяця`.
+Візьми `switch` і кілька `case` підряд для одного результату.
+--- in
+4
+--- out
+весна
+--- sol
+switch (int.Parse(Console.ReadLine()))
+{
+    case 12: case 1: case 2: Console.WriteLine("зима"); break;
+    case 3: case 4: case 5: Console.WriteLine("весна"); break;
+    case 6: case 7: case 8: Console.WriteLine("літо"); break;
+    case 9: case 10: case 11: Console.WriteLine("осінь"); break;
+    default: Console.WriteLine("немає такого місяця"); break;
+}
+--- tests
+12
+===
+2
+===
+8
+===
+9
+===
+13
+===
+0
+
+### kalkuliator | Калькулятор
+need: switch
+Зчитай число, знак операції (`+`, `-`, `*`, `/`) і друге число, кожне з нового рядка. Усі числа цілі. Виведи результат.
+Якщо ділять на нуль, виведи `На нуль не можна`.
+--- in
+6
+*
+7
+--- out
+42
+--- sol
+int a = int.Parse(Console.ReadLine());
+string op = Console.ReadLine();
+int b = int.Parse(Console.ReadLine());
+switch (op)
+{
+    case "+": Console.WriteLine(a + b); break;
+    case "-": Console.WriteLine(a - b); break;
+    case "*": Console.WriteLine(a * b); break;
+    case "/":
+        if (b == 0) Console.WriteLine("На нуль не можна");
+        else Console.WriteLine(a / b);
+        break;
+}
+--- tests
+10
+-
+15
+===
+17
+/
+5
+===
+3
+/
+0
+===
+2
++
+2
+
+== Коротка умова ?:
+
+### bilshe | Сильніший удар
+need: ?:
+ban: if, Max
+Зчитай два цілі числа і виведи більше з них. Без `if` і без `Math.Max`, лише оператор `? :`.
+--- in
+14
+9
+--- out
+14
+--- sol
+int a = int.Parse(Console.ReadLine());
+int b = int.Parse(Console.ReadLine());
+Console.WriteLine(a > b ? a : b);
+--- tests
+3
+8
+===
+5
+5
+===
+-2
+-7
+
+### murakhy | Одна мураха, дві мурахи
+need: ?:
+Зчитай кількість мурах `n` (від 1 до 9). Виведи `1 мураха`, `2 мурахи` (так само для 3 і 4) або `5 мурах` (для 5 і більше).
+Візьми `? :`, можна вкладений.
+--- in
+3
+--- out
+3 мурахи
+--- sol
+int n = int.Parse(Console.ReadLine());
+string w = n == 1 ? "мураха" : n < 5 ? "мурахи" : "мурах";
+Console.WriteLine($"{n} {w}");
+--- tests
+1
+===
+4
+===
+5
+===
+9
+
+== Подумати
+
+### tury | Хід конем
+tag: олімп
+На шахівниці кінь стоїть у клітинці, скажімо `b1`. Зчитай дві клітинки з двох рядків: звідки і куди. Виведи `так`, якщо кінь може піти туди одним ходом, інакше `ні`.
+Клітинки завжди в межах дошки. Букву можна дістати як `s[0]`, а різницю двох букв порахувати відніманням.
+Спробуй вкластися в одну умову.
+--- in
+b1
+c3
+--- out
+так
+--- sol
+string a = Console.ReadLine(), b = Console.ReadLine();
+int dx = Math.Abs(a[0] - b[0]), dy = Math.Abs(a[1] - b[1]);
+Console.WriteLine(dx * dy == 2 ? "так" : "ні");
+--- tests
+b1
+b3
+===
+e4
+c5
+===
+e4
+f6
+===
+a1
+c1
+===
+h8
+g6
+===
+d4
+d4
+===
+a1
+b2

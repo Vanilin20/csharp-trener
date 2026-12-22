@@ -1,0 +1,279 @@
+# LINQ
+
+== Where і Select
+
+### where-1 | Поранені
+need: Where, Select
+ban: цикл
+Рядок зі здоров'ям мурах через пробіл. Одним ланцюжком LINQ виведи через пробіл тих, у кого менше 50, додавши кожному 10. Якщо таких немає, виведи порожній рядок у квадратних дужках: відповідь завжди в `[ ]`.
+--- in
+80 20 49 50
+--- out
+[30 59]
+--- sol
+var res = Console.ReadLine().Split(' ').Select(int.Parse).Where(x => x < 50).Select(x => x + 10);
+Console.WriteLine($"[{string.Join(" ", res)}]");
+--- tests
+100
+===
+1 2 3
+===
+0 90 0
+
+### select-index | Нумерований список
+need: Select
+ban: цикл
+Імена через пробіл. Виведи кожне з нового рядка з номером: `1. Ім'я`. У `Select` є варіант лямбди з двома параметрами: елемент та індекс.
+--- in
+Соля Бурко Оса
+--- out
+1. Соля
+2. Бурко
+3. Оса
+--- sol
+var lines = Console.ReadLine().Split(' ').Select((name, i) => $"{i + 1}. {name}");
+Console.WriteLine(string.Join("\n", lines));
+--- tests
+А
+===
+а б в г ґ
+
+### distinct | Унікальні великі
+need: Distinct, ToUpper
+ban: цикл
+Слова через пробіл у різному регістрі. Виведи різні слова великими літерами через кому, у порядку першої появи.
+--- in
+Меч меч лук МЕЧ Лук щит
+--- out
+МЕЧ, ЛУК, ЩИТ
+--- sol
+var res = Console.ReadLine().Split(' ').Select(w => w.ToUpper()).Distinct();
+Console.WriteLine(string.Join(", ", res));
+--- tests
+а
+===
+їжа ЇЖА Їжа вода
+
+== Порядок і пошук
+
+### orderby | Рейтинг
+need: OrderByDescending, ThenBy
+ban: цикл
+Рядок виду `Соля:120 Жук:90 Оса:120`. Виведи імена від найбільших очок до найменших, а за однакових очок за абеткою. Через пробіл.
+--- in
+Соля:120 Жук:90 Оса:120
+--- out
+Оса Соля Жук
+--- sol
+var res = Console.ReadLine().Split(' ')
+    .Select(s => s.Split(':'))
+    .OrderByDescending(p => int.Parse(p[1]))
+    .ThenBy(p => p[0], StringComparer.Ordinal)
+    .Select(p => p[0]);
+Console.WriteLine(string.Join(" ", res));
+--- tests
+А:1
+===
+В:5 Б:5 А:5
+===
+А:9 Б:10 В:100
+
+### first-any | Найближчий ворог
+need: Any, First
+Напиши `record Enemy(string Name, int Distance, bool Alive)` і `static class Radar` з методом `Nearest(List<Enemy> enemies)`: ім'я найближчого живого ворога або `нікого`. Перевірку зроби через `Any`, пошук через `OrderBy` і `First`.
+ban: цикл
+--- main
+var list = new List<Enemy>
+{
+    new Enemy("Оса", 3, false),
+    new Enemy("Жук", 8, true),
+    new Enemy("Павук", 5, true),
+};
+Console.WriteLine(Radar.Nearest(list));
+Console.WriteLine(Radar.Nearest(new List<Enemy>()));
+--- out
+Павук
+нікого
+--- sol
+record Enemy(string Name, int Distance, bool Alive);
+
+static class Radar
+{
+    public static string Nearest(List<Enemy> enemies)
+    {
+        var alive = enemies.Where(e => e.Alive);
+        if (!alive.Any()) return "нікого";
+        return alive.OrderBy(e => e.Distance).First().Name;
+    }
+}
+--- tests
+Console.WriteLine(Radar.Nearest(new List<Enemy> { new Enemy("А", 0, false) })); Console.WriteLine(Radar.Nearest(new List<Enemy> { new Enemy("А", 5, true), new Enemy("Б", 4, true) }));
+
+### skip-take | Сторінки
+need: Skip, Take
+ban: цикл
+Зчитай рядок із назвами предметів, розмір сторінки і номер сторінки (з 1). Виведи предмети цієї сторінки через кому або `порожня сторінка`.
+--- in
+а б в г ґ д е
+3
+2
+--- out
+г, ґ, д
+--- sol
+var items = Console.ReadLine().Split(' ');
+int size = int.Parse(Console.ReadLine());
+int page = int.Parse(Console.ReadLine());
+var res = items.Skip((page - 1) * size).Take(size).ToList();
+Console.WriteLine(res.Count == 0 ? "порожня сторінка" : string.Join(", ", res));
+--- tests
+а б в г ґ д е
+3
+3
+===
+а б в
+3
+2
+===
+а
+10
+1
+
+== Підсумки і групи
+
+### sum-avg | Статистика загону
+need: Sum, Average, Max
+ban: цикл
+Рядок чисел через пробіл. Виведи суму, середнє з одним знаком після крапки і найбільше, як у прикладі.
+--- in
+4 8 9
+--- out
+сума 21, середнє 7.0, найбільше 9
+--- sol
+var a = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+Console.WriteLine($"сума {a.Sum()}, середнє {a.Average():F1}, найбільше {a.Max()}");
+--- tests
+-1
+===
+1 2
+===
+0 0 0 1
+
+### groupby | Склад за видами
+need: GroupBy
+ban: цикл
+Рядок виду `зброя:меч їжа:мед зброя:лук`. Згрупуй за видом і виведи кожен вид з нового рядка за абеткою: `вид (кількість): речі через кому`.
+--- in
+зброя:меч їжа:мед зброя:лук
+--- out
+зброя (2): меч, лук
+їжа (1): мед
+--- sol
+var lines = Console.ReadLine().Split(' ')
+    .Select(s => s.Split(':'))
+    .GroupBy(p => p[0])
+    .OrderBy(g => g.Key, StringComparer.Ordinal)
+    .Select(g => $"{g.Key} ({g.Count()}): {string.Join(", ", g.Select(p => p[1]))}");
+Console.WriteLine(string.Join("\n", lines));
+--- tests
+а:1
+===
+в:1 б:2 а:3 б:4 в:5 в:6
+
+### todictionary | Словник за секунду
+need: ToDictionary
+ban: цикл
+Рядок слів через пробіл. Збудуй словник `слово -> скільки разів` через `GroupBy` і `ToDictionary`. Зчитай другий рядок, слово, і виведи його кількість (0, якщо не було).
+--- in
+лист зерно лист вода лист
+лист
+--- out
+3
+--- sol
+var count = Console.ReadLine().Split(' ').GroupBy(w => w).ToDictionary(g => g.Key, g => g.Count());
+Console.WriteLine(count.GetValueOrDefault(Console.ReadLine()));
+--- tests
+а б в
+г
+===
+а а
+а
+
+== З'єднати дані
+
+### selectmany | Усе з усіх рюкзаків
+need: SelectMany
+ban: цикл
+Перший рядок `n`, далі `n` рядків: речі кожного гравця через пробіл. Виведи всі різні речі за абеткою через пробіл. Рядки можна зчитати через `Enumerable.Range`.
+--- in
+2
+меч лук
+лук щит меч
+--- out
+лук меч щит
+--- sol
+int n = int.Parse(Console.ReadLine());
+var bags = Enumerable.Range(0, n).Select(_ => Console.ReadLine().Split(' ')).ToList();
+Console.WriteLine(string.Join(" ", bags.SelectMany(b => b).Distinct().OrderBy(x => x, StringComparer.Ordinal)));
+--- tests
+1
+в б а
+===
+3
+а
+а
+а
+
+### zip-join | Ціни і кількість
+need: Join
+ban: цикл
+Напиши `record Price(string Item, int Cost)`, `record Order(string Item, int Count)` і `static class Shop` з методом `Total(List<Price> prices, List<Order> orders)`: загальна вартість замовлень. Замовлення без ціни не рахуються. З'єднай списки через `Join`.
+--- main
+var prices = new List<Price> { new Price("меч", 100), new Price("зілля", 15) };
+var orders = new List<Order> { new Order("зілля", 4), new Order("меч", 1), new Order("дракон", 1) };
+Console.WriteLine(Shop.Total(prices, orders));
+--- out
+160
+--- sol
+record Price(string Item, int Cost);
+record Order(string Item, int Count);
+
+static class Shop
+{
+    public static int Total(List<Price> prices, List<Order> orders)
+    {
+        return orders.Join(prices, o => o.Item, p => p.Item, (o, p) => o.Count * p.Cost).Sum();
+    }
+}
+--- tests
+Console.WriteLine(Shop.Total(new List<Price>(), new List<Order> { new Order("а", 1) })); Console.WriteLine(Shop.Total(new List<Price> { new Price("а", 3) }, new List<Order> { new Order("а", 1), new Order("а", 2) }));
+
+== Подумати
+
+### anahramy | Анаграми
+tag: олімп
+need: GroupBy
+ban: цикл
+Слова через пробіл. Анаграми це слова з однакових літер у різному порядку. Знайди всі групи, де щонайменше два різних слова. Виведи кожну групу з нового рядка: слова за абеткою через пробіл. Групи впорядкуй: спершу більші, а однакові за розміром за першим словом. Якщо груп немає, виведи `немає`.
+Однакові слова рахуй як одне. Усе без жодного циклу.
+--- in
+кіт тік сон ніс син рис сир тік
+--- out
+кіт тік
+рис сир
+--- sol
+var groups = Console.ReadLine().Split(' ')
+    .Distinct()
+    .GroupBy(w => string.Concat(w.OrderBy(c => c)))
+    .Select(g => g.OrderBy(w => w, StringComparer.Ordinal).ToList())
+    .Where(g => g.Count > 1)
+    .OrderByDescending(g => g.Count)
+    .ThenBy(g => g[0], StringComparer.Ordinal)
+    .Select(g => string.Join(" ", g))
+    .ToList();
+Console.WriteLine(groups.Any() ? string.Join("\n", groups) : "немає");
+--- tests
+а а а
+===
+мало лома амол кіт тік
+===
+вб бв ба аб
