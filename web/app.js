@@ -231,7 +231,7 @@ async function paintPush() {
   const on = await sync.pushOn(), box = $('#push'); if (!box) return;
   box.innerHTML = on ? '<button class="btn" id="ptest">Надіслати пробне</button><button class="btn link" id="poff">Вимкнути на цьому пристрої</button>' : '<button class="btn main" id="pon">Увімкнути на цьому пристрої</button>';
   const act = (id, f, ok) => { const b = $(id); if (b) b.onclick = async () => { b.disabled = true; try { await f(); if (ok) toast(ok); } catch (e) { toast(e.message); } paintPush(); }; };
-  act('#pon', () => sync.enablePush(), 'Сповіщення ввімкнено.'); act('#poff', () => sync.disablePush(), 'Сповіщення вимкнено.'); act('#ptest', () => sync.test(), 'Надіслано, має прийти за кілька секунд.');
+  act('#pon', () => sync.enablePush(), 'Сповіщення ввімкнено.'); act('#poff', () => sync.disablePush(), 'Сповіщення вимкнено.'); act('#ptest', () => sync.test(), 'Надіслано. Якщо за хвилину не видно, перевір, чи дозволені сповіщення в налаштуваннях телефона.');
 }
 function linkFrom(arg) {
   const c = cleanCode(arg); history.replaceState(null, '', '#/');
@@ -269,5 +269,5 @@ navigator.storage?.persist?.().catch(() => {});
 try {
   blocks = (await (await fetch('tasks.json')).json()).blocks;
   for (const b of blocks) for (const x of b.topics) for (const t of x.tasks) { t.block = b; t.topic = x.title; tasks[t.id] = t; order.push(t.id); }
-  route.day = dayOf(); route(); tellWorker(); sync.now(); runner.boot()?.catch?.(() => {});
+  route.day = dayOf(); route(); tellWorker(); sync.now().then(() => sync.refreshPush()); runner.boot()?.catch?.(() => {});
 } catch (e) { console.error(e); main.innerHTML = '<section class="card"><h1>Задачі не завантажилися</h1><p>Перевір інтернет і онови сторінку.</p></section>'; }

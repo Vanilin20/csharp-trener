@@ -40,12 +40,22 @@ export class Sync {
     const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
     const old = await reg.pushManager.getSubscription(); if (old) await old.unsubscribe();
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
-    await this.call('/push', { code: this.store.code, endpoint: sub.endpoint, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    await this.register(sub);
   }
+  register(sub) { return this.call('/push', { code: this.store.code, endpoint: sub.endpoint, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); }
+  async subscription() { if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null; const r = await navigator.serviceWorker.getRegistration(); return r ? r.pushManager.getSubscription() : null; }
+  /** Нагадати серверу адресу цього пристрою: браузер міг її змінити, а сервер загубити. */
+  async refreshPush() { try { const sub = hasServer && await this.subscription(); if (sub) await this.register(sub); } catch { } }
   async disablePush() {
     const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
     if (sub) { await this.call('/push', { code: this.store.code, endpoint: sub.endpoint, off: true }); await sub.unsubscribe(); }
   }
-  async pushOn() { if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false; const r = await navigator.serviceWorker.getRegistration(); return !!(r && await r.pushManager.getSubscription()); }
-  test() { return this.call('/test', { code: this.store.code }); }
+  async pushOn() { return !!await this.subscription(); }
+  async test() {
+    const sub = await this.subscription(); if (!sub) throw new Error('Спершу ввімкни сповіщення на цьому пристрої.');
+    await this.register(sub);
+    // Нову адресу Google починає приймати не одразу, тому пробуємо кілька разів.
+    for (let i = 0; i < 8; i++) { if ((await this.call('/test', { code: this.store.code, endpoint: sub.endpoint })).sent) return; await new Promise(r => setTimeout(r, 2000)); }
+    throw new Error('Служба сповіщень поки не приймає цей пристрій. Вимкни сповіщення, увімкни знову й повтори за хвилину.');
+  }
 }

@@ -1,6 +1,6 @@
 // Сервер тренажера на Cloudflare: зберігає записи й нагадує про щоденну задачу.
 // POST /sync {code, since, changes:[{k,v,at}]} -> {seq, items, more}
-// POST /key -> {key}      POST /push {code, endpoint, tz, off?}      POST /test {code}
+// POST /key -> {key}      POST /push {code, endpoint, tz, off?}      POST /test {code, endpoint?}
 const LIMIT = { item: 100_000, items: 8000, page: 300, changes: 100, users: 40 };
 const ORIGINS = ["https://vanilin20.github.io", "http://localhost:5188"];
 const enc = new TextEncoder();
@@ -20,7 +20,7 @@ export default {
       const user = b64(await crypto.subtle.digest('SHA-256', enc.encode(b.code)));
       if (path === '/sync') return send(await sync(env.DB, user, b));
       if (path === '/push') return send(await push(env.DB, user, b));
-      if (path === '/test') { const s = (await env.DB.prepare('SELECT endpoint FROM subs WHERE user=?').bind(user).all()).results; return send({ sent: await notify(env, s.map(x => x.endpoint)) }); }
+      if (path === '/test') { const s = (await env.DB.prepare('SELECT endpoint FROM subs WHERE user=?').bind(user).all()).results; return send({ sent: await notify(env, s.map(x => x.endpoint).filter(e => !b.endpoint || e === b.endpoint)) }); }
       return send({ error: 'path' }, 404);
     } catch (e) { console.error(e); return send({ error: 'fail' }, e.status || 500); }
   },
@@ -63,7 +63,7 @@ async function push(db, user, { endpoint, tz, off }) {
   if (off) { await db.prepare('DELETE FROM subs WHERE endpoint=?').bind(endpoint).run(); return { ok: true }; }
   new Intl.DateTimeFormat('en', { timeZone: tz });
   await db.batch([
-    db.prepare('INSERT INTO subs(endpoint, user, tz) VALUES(?1, ?2, ?3) ON CONFLICT(endpoint) DO UPDATE SET user=?2, tz=?3').bind(endpoint, user, tz),
+    db.prepare('INSERT INTO subs(endpoint, user, tz) VALUES(?1, ?2, ?3) ON CONFLICT(endpoint) DO UPDATE SET user=?2, tz=?3, fails=0').bind(endpoint, user, tz),
     db.prepare('DELETE FROM subs WHERE user=?1 AND endpoint NOT IN (SELECT endpoint FROM subs WHERE user=?1 ORDER BY rowid DESC LIMIT 6)').bind(user),
   ]);
   return { ok: true };
@@ -81,7 +81,7 @@ export async function remind(env, date) {
     const { day, time } = localSlot(date, r.tz), times = JSON.parse(r.settings || 'null')?.times || ['12:00', '17:00', '21:00'];
     return r.last_day < day && times.includes(time);
   });
-  return notify(env, due.map(r => r.endpoint));
+  return notify(env, due.map(r => r.endpoint), true);
 }
 
 /** Ключ, яким підписуються сповіщення. Створюється сам під час першого звертання й живе лише в базі. */
@@ -94,7 +94,7 @@ async function vapid(db) {
 }
 
 /** Порожнє сповіщення: текст складає сам телефон, тому нічого особистого через Google чи Apple не йде. */
-async function notify(env, endpoints) {
+async function notify(env, endpoints, count = false) {
   if (!endpoints.length) return 0;
   const v = await vapid(env.DB), key = await crypto.subtle.importKey("jwk", v.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const tokens = {}; let sent = 0;
@@ -105,8 +105,10 @@ async function notify(env, endpoints) {
       tokens[aud] = body + '.' + b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(body)));
     }
     const r = await fetch(e, { method: 'POST', headers: { authorization: `vapid t=${tokens[aud]}, k=${v.pub}`, ttl: '7200', urgency: 'high', topic: 'daily' } });
-    if (r.status === 404 || r.status === 410) await env.DB.prepare('DELETE FROM subs WHERE endpoint=?').bind(e).run();
-    else if (r.ok) sent++; else console.error('push', r.status, await r.text());
+    // Щойно створену адресу Google може кілька секунд не впізнавати (410), тому одна відмова ще нічого не означає.
+    if (r.ok) { sent++; if (count) await env.DB.prepare("UPDATE subs SET fails=0 WHERE endpoint=?").bind(e).run(); }
+    else if (r.status !== 404 && r.status !== 410) console.error("push", r.status, await r.text());
+    else if (count) await env.DB.batch([env.DB.prepare("UPDATE subs SET fails=fails+1 WHERE endpoint=?").bind(e), env.DB.prepare("DELETE FROM subs WHERE endpoint=? AND fails>=3").bind(e)]);
   }
   return sent;
 }

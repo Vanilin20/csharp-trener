@@ -49,6 +49,19 @@ test('нагадує у свій час, мовчить після задачі,
     await call(env, '/sync', { code: C, since: 0, changes: [{ k: 'sol:1', v: { task: 't', code: '', at: 1, day: '2026-12-22' }, at: 1 }, { k: 'settings', v: { times: ['16:00', ''] }, at: 1 }] });
     assert.equal(await remind(env, at('20:00')), 0);
     assert.equal(await remind(env, new Date('2026-12-23T11:00:00Z')), 0); assert.equal(await remind(env, new Date('2026-12-23T15:00:00Z')), 1);
-    status = 410; await remind(env, new Date('2026-12-24T15:00:00Z')); assert.equal(env.DB.raw.prepare('SELECT COUNT(*) n FROM subs').get().n, 0);
+    status = 410; const left = () => env.DB.raw.prepare("SELECT COUNT(*) n FROM subs").get().n;
+    await remind(env, new Date("2026-12-24T15:00:00Z")); await remind(env, new Date("2026-12-25T15:00:00Z")); assert.equal(left(), 1);
+    await remind(env, new Date("2026-12-26T15:00:00Z")); assert.equal(left(), 0);
+  } finally { globalThis.fetch = real; }
+});
+test("свіжа підписка, яку Google ще не знає, не губиться від пробного, а пробне йде лише на свій пристрій", async () => {
+  const env = await mk(), sent = []; let status = 410; const real = globalThis.fetch;
+  globalThis.fetch = async u => { sent.push(String(u)); return new Response("", { status }); };
+  try {
+    const a = "https://fcm.googleapis.com/a", b = "https://fcm.googleapis.com/b"; await call(env, "/sync", { code: C, since: 0 });
+    for (const endpoint of [a, b]) await call(env, "/push", { code: C, endpoint, tz: "Europe/Kyiv" });
+    for (let i = 0; i < 5; i++) assert.equal((await call(env, "/test", { code: C, endpoint: a })).sent, 0);
+    status = 201; assert.equal((await call(env, "/test", { code: C, endpoint: a })).sent, 1); assert.ok(sent.every(x => x === a));
+    assert.equal((await call(env, "/test", { code: C })).sent, 2); assert.equal((await call(env, "/test", { code: D, endpoint: a })).sent, 0);
   } finally { globalThis.fetch = real; }
 });
