@@ -57,7 +57,7 @@ export function createLid(app) {
   function grab(e) {
     let el = e.target.closest?.('.st'); if (!el && e.target === q.c && !q.solid(q.at(e))) el = document.elementsFromPoint(e.clientX, e.clientY).map(n => n.closest?.('.st')).find(Boolean); if (!el || e.button) return;
     const s = el === prize?.el ? prize : st.get(el.dataset.id), locked = s === prize && !won, x0 = s.x, y0 = s.y, ex = e.clientX, ey = e.clientY; let far = false, trail = [[e.timeStamp, ex, ey]];
-    cancelAnimationFrame(s.raf); el.setPointerCapture(e.pointerId); el.style.zIndex = ++top; el.classList.add('up'); lid.classList.add('drag');
+    cancelAnimationFrame(s.raf); el.setPointerCapture(e.pointerId); if (s !== prize) el.style.zIndex = ++top; el.classList.add('up');
     const move = m => {
       if (m.pointerId !== e.pointerId) return; let dx = m.clientX - ex, dy = m.clientY - ey; if (!far && Math.hypot(dx, dy) < 6) return; far = true;
       if (locked) { const d = Math.hypot(dx, dy), f = 34 * Math.tanh(d / 160) / d; dx *= f; dy *= f; }
@@ -65,7 +65,7 @@ export function createLid(app) {
       s.tilt = (s.tilt || 0) + ((locked ? 0 : Math.max(-13, Math.min(13, v * 9))) - (s.tilt || 0)) * .3; s.x = x0 + dx; s.y = y0 + dy; draw(s);
     };
     const end = m => {
-      if (m.pointerId !== e.pointerId) return; for (const [n, f] of L) el.removeEventListener(n, f); lid.classList.remove('drag');
+      if (m.pointerId !== e.pointerId) return; for (const [n, f] of L) el.removeEventListener(n, f);
       if (!far) { el.classList.remove('up'); s.x = x0; s.y = y0; draw(s); if (m.type === 'pointerup') afterClick(() => tap(s)); return; }
       const a = trail[0], b = trail.at(-1), dt = Math.max(8, m.timeStamp - a[0]) / 1000, still = m.timeStamp - b[0] > 90, vx = still ? 0 : (b[1] - a[1]) / dt, vy = still ? 0 : (b[2] - a[2]) / dt;
       if (locked) { settle(s, x0, y0); tell(); } else if (s === prize) stick(vx, vy); else land(s, vx, vy);

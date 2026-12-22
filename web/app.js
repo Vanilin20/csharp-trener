@@ -146,7 +146,7 @@ async function tellWorker() { // щоб нагадування знало про
 store.on((keys, local) => {
   if (!local && keys.includes('settings')) applyTheme(settings().theme);
   if (local) sync.soon(); if (keys.some(k => k.startsWith('sol:'))) tellWorker();
-  if (!local && ['home', 'tasks', 'codes', 'block'].includes(document.body.dataset.at) && !box.open && !$('#lid.drag')) route();
+  if (!local && ['home', 'tasks', 'codes', 'block'].includes(document.body.dataset.at) && !box.open && !$('#lid .st.up')) route();
 });
 addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (document.hidden) sync.now(); else { sync.now(); if (dayOf() !== route.day) { route.day = dayOf(); last = null; if (document.body.dataset.at === 'home') route(); } } });
