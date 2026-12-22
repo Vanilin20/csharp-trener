@@ -20,9 +20,29 @@ namespace System
         {
             public LimitedWriter() : base(Globalization.CultureInfo.InvariantCulture) { NewLine = "\n"; }
             void Check() { if (GetStringBuilder().Length > 100_000) throw new Support.LimitException("забагато виводу"); }
-            public override void Write(char value) { Check(); base.Write(value); }
-            public override void Write(string value) { Check(); base.Write(value); }
-            public override void Write(char[] buffer, int index, int count) { Check(); base.Write(buffer, index, count); }
+            public override void Write(char value) { Check(); base.Write(value); Push(value.ToString()); }
+            public override void Write(string value) { Check(); base.Write(value); Push(value); }
+            public override void Write(char[] buffer, int index, int count) { Check(); base.Write(buffer, index, count); Push(new string(buffer, index, count)); }
+        }
+
+        // Жива консоль: вивід іде на екран одразу, а читання чекає, доки людина щось введе.
+        static StringBuilder live; static Action<string> show; static Func<bool, string> ask; static long shown; static int count;
+        static void Push(string s) { if (live == null) return; live.Append(s); __Flush(false); }
+        public static void __Live(Action<string> write, Func<bool, string> read) { show = write; ask = read; count = 0; live = write == null ? null : new StringBuilder(); if (write != null) { i = new LiveReader(); ResetColor(); } }
+        public static void __Flush(bool now)
+        {
+            if (live == null || live.Length == 0 || !now && ++count > 300 && Environment.TickCount64 - shown < 50) return;
+            shown = Environment.TickCount64; var s = live.ToString(); live.Clear(); show(s);
+        }
+        static string Ask(bool key) { __Flush(true); var s = ask(key); Support.Guard.Rest(); return s; }
+
+        sealed class LiveReader : TextReader
+        {
+            string line = ""; int at;
+            bool Fill() { if (at < line.Length) return true; var s = Ask(false); line = s == null ? "" : s + "\n"; at = 0; return s != null; }
+            public override int Peek() => at < line.Length ? line[at] : -1;
+            public override int Read() => Fill() ? line[at++] : -1;
+            public override string ReadLine() { if (!Fill()) return null; var s = line.Substring(at, line.Length - at - 1); at = line.Length; return s; }
         }
 
         static LimitedWriter buffer = new LimitedWriter();
@@ -43,8 +63,9 @@ namespace System
         public static void SetIn(TextReader r) => i = r;
         public static Encoding OutputEncoding { get; set; } = Encoding.UTF8;
         public static Encoding InputEncoding { get; set; } = Encoding.UTF8;
-        public static ConsoleColor ForegroundColor { get; set; } = ConsoleColor.Gray;
-        public static ConsoleColor BackgroundColor { get; set; } = ConsoleColor.Black;
+        static ConsoleColor fg = ConsoleColor.Gray, bg = ConsoleColor.Black;
+        public static ConsoleColor ForegroundColor { get => fg; set { fg = value; live?.Append("\u001b[" + (int)fg + ";" + (int)bg + "m"); } }
+        public static ConsoleColor BackgroundColor { get => bg; set { bg = value; live?.Append("\u001b[" + (int)fg + ";" + (int)bg + "m"); } }
         public static string Title { get; set; } = "";
         public static bool CursorVisible { get; set; } = true;
         public static int CursorLeft { get; set; }
@@ -53,7 +74,7 @@ namespace System
         public static int WindowHeight => 25;
         public static bool KeyAvailable => i.Peek() >= 0;
         public static void ResetColor() { ForegroundColor = ConsoleColor.Gray; BackgroundColor = ConsoleColor.Black; }
-        public static void Clear() { }
+        public static void Clear() { if (live == null) return; buffer.GetStringBuilder().Clear(); live.Clear(); live.Append('\f'); }
         public static void Beep() { }
         public static void Beep(int f, int d) { }
         public static void SetCursorPosition(int l, int t) { }
@@ -63,6 +84,12 @@ namespace System
         public static ConsoleKeyInfo ReadKey() => ReadKey(false);
         public static ConsoleKeyInfo ReadKey(bool intercept)
         {
+            if (live != null && i is LiveReader && i.Peek() < 0)
+            {
+                var s = Ask(true) ?? "Enter"; bool one = s.Length == 1; if (one && !intercept) o.Write(s);
+                return one ? new ConsoleKeyInfo(s[0], s[0] == ' ' ? ConsoleKey.Spacebar : (ConsoleKey)char.ToUpperInvariant(s[0]))
+                    : new ConsoleKeyInfo(s == "Enter" ? '\r' : s == "Escape" ? '\u001b' : s == "Backspace" ? '\b' : s == "Tab" ? '\t' : '\0', Enum.TryParse<ConsoleKey>(s, out var k) ? k : 0);
+            }
             int c = i.Read(); if (c < 0) c = '\n';
             char u = char.ToUpperInvariant((char)c);
             return new ConsoleKeyInfo((char)c, c == '\n' ? ConsoleKey.Enter : (ConsoleKey)u);
@@ -117,9 +144,14 @@ namespace Support
         public static void Start(long ms) { limitMs = ms; n = 0; watch.Restart(); }
         public static void ResetConsole(string stdin) => System.Console.__Reset(stdin);
         public static string Output => System.Console.__Output;
+        public static void Live(System.Action<string> write, System.Func<bool, string> read) => System.Console.__Live(write, read);
+        public static void Flush() => System.Console.__Flush(true);
+        /// Поки людина думає, що ввести, час програми не йде.
+        public static void Rest() { n = 0; watch.Restart(); }
         public static void Tick()
         {
             if ((++n & 255) != 0) return;
+            System.Console.__Flush(false);
             if (watch.ElapsedMilliseconds > limitMs) throw new LimitException("час вийшов");
         }
         public static void Enter()

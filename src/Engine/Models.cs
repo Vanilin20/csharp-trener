@@ -11,10 +11,12 @@ public class Request
     public string[] Ban { get; set; } = [];
     public Test[] Tests { get; set; } = [];
     public long LimitMs { get; set; } = 4000;
+    /// Запуск із живою консоллю: ReadLine чекає на людину.
+    public bool Live { get; set; }
 }
 
 /// Рядки й стовпчики рахуються з 1. Line = 0: помилка не прив'язана до місця в коді учня.
-public class Problem { public int Line { get; set; } public int Col { get; set; } public int EndLine { get; set; } public int EndCol { get; set; } public string Id { get; set; } public string Text { get; set; } }
+public class Problem { public int Line { get; set; } public int Col { get; set; } public int EndLine { get; set; } public int EndCol { get; set; } public string Id { get; set; } public bool Warn { get; set; } public string Text { get; set; } }
 
 /// Запит підказки під час набору й один її рядок.
 public class Ask { public string Code { get; set; } = ""; public int Pos { get; set; } public bool Unity { get; set; } }

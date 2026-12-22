@@ -36,6 +36,13 @@ foreach (var file in Directory.GetFiles(dir, "*.txt").OrderBy(f => f, StringComp
             if (t.Tests[i].Out == "") Bad($"тест {i + 1} нічого не виводить");
         }
         if (t.Tests[0].Main == null && t.Tests.Any(x => x.In != "") && t.Tests.Select(x => x.Out).Distinct().Count() == 1) Bad("усі тести дають однакову відповідь");
+        if (!t.Unity)
+        {
+            // Заготовка з Main: у ній та сама задача має розв'язуватися, а сама вона умови не виконує.
+            bool cls = t.Tests[0].Main != null; string sample = cls ? t.Tests[0].Main : null; t.Start = Starter.Wrap(t.Start, sample);
+            var w = await Engine.Run(new Request { Code = Starter.Wrap(t.Sol, sample), Need = t.Need, Ban = t.Ban, Tests = [t.Tests[0], t.Tests[^1]] });
+            if (w.Status != "ok") Bad("розв'язок у Main не проходить: " + w.Status + " " + string.Join("; ", w.Problems.Select(p => p.Line + " " + p.Text)) + w.Tests.LastOrDefault()?.Error + "\n" + Starter.Wrap(t.Sol, sample));
+        }
         if (t.Start != null)
         {
             var s = await Engine.Run(new Request { Code = t.Start, Unity = t.Unity, Need = t.Need, Ban = t.Ban, Tests = t.Tests });

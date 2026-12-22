@@ -22,7 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.csproj" />
     <!-- Код учня завантажується на льоту, тому ці бібліотеки обрізати не можна. -->
-    <TrimmerRootAssembly Include="System.Private.CoreLib;System.Runtime;System.Collections;System.Collections.Concurrent;System.Linq;System.Text.Json;System.Text.RegularExpressions;System.Threading;System.Memory;System.ObjectModel;System.ComponentModel;System.Runtime.InteropServices" />
+    <TrimmerRootAssembly Include="System.Private.CoreLib;System.Runtime;System.Collections;System.Collections.Concurrent;System.Linq;System.Text.Json;System.Text.RegularExpressions;System.Threading;System.Threading.Thread;System.Runtime.Numerics;System.Text.Encoding.Extensions;System.Diagnostics.StackTrace;System.Reflection.Metadata;System.Memory;System.ObjectModel;System.ComponentModel;System.Runtime.InteropServices" />
     <TrimmerRootAssembly Include="Support;Engine;Microsoft.CodeAnalysis;Microsoft.CodeAnalysis.CSharp" />
   </ItemGroup>
 </Project>

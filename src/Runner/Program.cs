@@ -13,6 +13,16 @@ public partial class Program
         var q = JsonSerializer.Deserialize(json, EngineJson.Default.Request);
         return JsonSerializer.Serialize(await Engine.Run(q), EngineJson.Default.Response);
     }
+    /// Живий запуск: вивід летить на екран одразу, ReadLine зупиняє програму, доки не введуть рядок.
+    [JSExport]
+    public static async Task<string> Live(string json)
+    {
+        var q = JsonSerializer.Deserialize(json, EngineJson.Default.Request); q.Live = true;
+        Engine.Write = Show; Engine.Read = Ask;
+        return JsonSerializer.Serialize(await Engine.Run(q), EngineJson.Default.Response);
+    }
+    [JSImport("write", "trener")] private static partial void Show(string text);
+    [JSImport("read", "trener")] private static partial string Ask(bool key);
     [JSExport]
     public static string Check(string json) => JsonSerializer.Serialize(Engine.Check(JsonSerializer.Deserialize(json, EngineJson.Default.Request)), EngineJson.Default.Response);
     [JSExport]

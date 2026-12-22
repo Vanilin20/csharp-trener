@@ -1,0 +1,6 @@
+<resources>
+  <string name="app">Віджет Шарпика</string>
+  <string name="widget">Шарпик і серія</string>
+  <string name="about">Скільки днів поспіль і чи є сьогодні задача.</string>
+  <color name="bg">#1c5f66</color><color name="ink">#f4fbfa</color><color name="dim">#c0dcdb</color><color name="hot">#ffc79b</color>
+</resources>

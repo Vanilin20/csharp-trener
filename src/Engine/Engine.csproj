@@ -16,7 +16,7 @@
   </ItemGroup>
   <!-- Що бачить код учня. System.Console навмисно немає: його замінює Support. -->
   <ItemGroup>
-    <RefName Include="System.Runtime;System.Collections;System.Collections.Concurrent;System.Linq;System.Text.Json;System.Text.RegularExpressions;System.Threading;System.Memory;System.ObjectModel;System.ComponentModel;System.Runtime.InteropServices" />
+    <RefName Include="System.Runtime;System.Collections;System.Collections.Concurrent;System.Linq;System.Text.Json;System.Text.RegularExpressions;System.Threading;System.Threading.Thread;System.Runtime.Numerics;System.Text.Encoding.Extensions;System.Memory;System.ObjectModel;System.ComponentModel;System.Runtime.InteropServices" />
     <EmbeddedResource Include="@(RefName->'$(RefDir)%(Identity).dll')" LogicalName="ref.%(Filename).dll" />
   </ItemGroup>
   <Target Name="EmbedSupport" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveProjectReferences">

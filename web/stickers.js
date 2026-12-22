@@ -1,5 +1,6 @@
-// Наклейка для кожної задачі: 13 намальованих вручну, решта складаються зі знака теми, форми й кольору.
+// Наклейка для кожної задачі: 13 перших тут, решта у drawings.js.
 import { esc } from './ui.js';
+import { drawings } from './drawings.js';
 
 // одна форма, білий кант, один відблиск на всіх
 const art = (w, h, d, fill, body, rim = 9) => `<svg viewBox="${-rim - 1} ${-rim - 1} ${w + rim * 2 + 2} ${h + rim * 2 + 2}" aria-hidden="true"><path d="${d}" fill="#fff" stroke="#fff" stroke-width="${rim * 2}" stroke-linejoin="round"/><path d="${d}" fill="${fill}"/>${body}<path d="${d}" fill="url(#gl)"/></svg>`;
@@ -21,19 +22,11 @@ const HAND = { // задача → [ширина на ноутбуці, малю
   kupivlia: [150, art(170, 70, 'M34 0H158a12 12 0 0 1 12 12V58a12 12 0 0 1-12 12H34L0 35Z', '#3156d8', '<circle cx="31" cy="35" r="7" fill="#fff"/>' + tx(106, 46, 31, '#fff', 'бідний', 'Shantell Sans', 'font-weight="800"'))],
   'pora-roku': [112, art(120, 120, disc(60), '#8a5be0', tx(60, 81, 62, '#fff', 'C#', 'Rubik', 'font-weight="900" letter-spacing="-4"'))],
 };
-const TONE = [['#ffd23f', INK], ['#ff8a2b', '#2a1200'], ['#ffb3c7', '#4a0a22'], ['#3156d8', '#fff'], ['#bfe8cf', '#0c3b2b'], ['#8a5be0', '#fff'], [INK, '#fff']];
-/** Знак кожного блоку в самій мові. */
-const SYM = { '01-konsol': '>_', '02-umovy': '?:', '03-tsykly': '∞', '04-masyvy': '[]', '05-riadky': '""', '06-metody': '()', '07-kolektsii': '<>', '08-klasy': '{}', '09-typy': '|', '10-nasliduvannia': ':', '11-vyniatky': '!', '12-generics': '<T>', '13-liambdy': '=>', '14-linq': '..', '15-faily-async': '&', '16-unity': 'U' };
+const DRAWN = drawings({ art, rr, disc, burst, tx, INK });
 export const hash = s => [...s].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7);
 
-const made = {};
-/** Повертає [ширина, html] для задачі. */
-export function sticker(t) {
-  if (HAND[t.id]) return HAND[t.id]; if (made[t.id]) return made[t.id];
-  const h = hash(t.id), [f, c] = TONE[h % 7], w = t.topic.match(/[A-Za-z]+/g), s = w ? w[h % w.length] : SYM[t.block.id] || 'C#', n = s.length, L = Math.max(84, n * 25 + 38);
-  const T = (a, b) => tx(a, b, 40, c, s, 'JetBrains Mono', 'font-weight="800" letter-spacing="-2"');
-  return made[t.id] = n < 4 ? [104, [() => art(100, 100, disc(50), f, T(50, 64)), () => art(100, 92, rr(100, 92, 22), f, T(50, 60)), () => art(120, 120, burst(12, 60, 48), f, T(60, 74))][h % 3]()]
-    : [Math.min(190, L * .86), [() => art(L, 62, rr(L, 62, 31), f, T(L / 2, 45)), () => art(L, 66, rr(L, 66, 13), f, T(L / 2, 47))][h % 2]()];
-}
-/** До розв'язку головна не видає теми: наклейка лежить зворотом догори. Мальовані теми не видають. */
+/** Повертає [ширина, html] для задачі. Свого малюнка немає лише в щойно доданої задачі: tests/stickers.test.mjs про це скаже. */
+export const sticker = t => HAND[t.id] || DRAWN[t.id] || [104, art(100, 100, disc(50), '#8a5be0', tx(50, 68, 50, '#fff', 'C#', 'Rubik', 'font-weight="900"'))];
+export const drawn = id => id in HAND || id in DRAWN;
+/** До розв'язку головна не видає теми: наклейка лежить зворотом догори. */
 export const face = t => HAND[t.id] ? HAND[t.id][1] : art(100, 100, disc(50), '#b9cacd', tx(50, 69, 54, INK, '?', 'Rubik', 'font-weight="800"'));

@@ -15,11 +15,18 @@ public static partial class Engine
     static List<Diagnostic> Own(SyntaxTree user, bool unity) =>
         Own(user, unity, out var t).GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error && (d.Location.SourceTree == t || d.Location == Location.None)).ToList();
 
+    // Попередження, з яких є користь: змінна не потрібна, код недосяжний, забутий await, порівняння із собою.
+    static readonly HashSet<string> Worth = ["CS0162", "CS0168", "CS0219", "CS0665", "CS1717", "CS1718", "CS4014", "CS0642", "CS0251"];
+
     public static Response Check(Request q)
     {
-        var user = CSharpSyntaxTree.ParseText(q.Code, Parse, "код.cs", Encoding.UTF8);
+        var user = CSharpSyntaxTree.ParseText(q.Code, Parse, Explain.File, Encoding.UTF8);
         var d = user.GetDiagnostics().Where(x => x.Severity == DiagnosticSeverity.Error).ToList();
-        if (d.Count == 0) d = Own(user, q.Unity);
+        if (d.Count == 0)
+        {
+            var all = Own(user, q.Unity, out var t).GetDiagnostics(); d = all.Where(x => x.Severity == DiagnosticSeverity.Error && (x.Location.SourceTree == t || x.Location == Location.None)).ToList();
+            if (d.Count == 0) { var ok = Fail(new Response(), all.Where(x => x.Severity == DiagnosticSeverity.Warning && x.Location.SourceTree == t && Worth.Contains(x.Id)).ToList()); ok.Status = "ok"; return ok; }
+        }
         return d.Count == 0 ? new Response { Status = "ok" } : Fail(new Response(), d);
     }
 
@@ -33,7 +40,7 @@ public static partial class Engine
         res.From = from; string word = q.Code[from..pos];
         if (word.Length > 0 && char.IsDigit(word[0])) return res;
 
-        var tree = CSharpSyntaxTree.ParseText(q.Code, Parse, "код.cs", Encoding.UTF8); var root = tree.GetCompilationUnitRoot();
+        var tree = CSharpSyntaxTree.ParseText(q.Code, Parse, Explain.File, Encoding.UTF8); var root = tree.GetCompilationUnitRoot();
         if (from > 0)
         {
             var at = root.FindToken(from - 1, true); // усередині тексту й коментарів підказувати нічого

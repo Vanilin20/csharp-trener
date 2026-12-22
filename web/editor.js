@@ -9,7 +9,7 @@ import { tags as t } from '@lezer/highlight';
 
 const colors = HighlightStyle.define([
   { tag: [t.keyword, t.modifier, t.controlKeyword, t.atom, t.bool, t.null, t.standard(t.variableName), t.standard(t.typeName), t.typeName], color: 'var(--kw)' },
-  { tag: [t.string, t.character, t.special(t.string)], color: 'var(--str)' }, { tag: t.number, color: 'var(--num)' }, { tag: [t.comment, t.meta], color: 'var(--com)' },
+  { tag: [t.string, t.character, t.special(t.string)], color: 'var(--str)' }, { tag: t.number, color: 'var(--num)' }, { tag: [t.comment, t.meta], color: 'var(--rem,var(--com))' },
 ]);
 // Поки компілятор ще вантажиться, підказуємо слова мови й те, що вже є в коді.
 const WORDS = 'Console Math List Dictionary int string double bool char var void if else while for foreach in do switch case break continue return new true false null class public private static using try catch'.split(' ');
@@ -33,7 +33,7 @@ export function createEditor(parent, { doc = '', hint = '', ask, onChange, onRun
     const r = await ask('complete', { code: c.state.doc.toString(), pos: c.pos }); if (!r) return words(c); if (c.aborted || !r.list.length) return null;
     return { from: r.from, options: r.list.map((x, i) => ({ label: x.label, detail: x.detail, boost: 50 - i })), validFor: r.full ? /^\w*$/ : undefined };
   };
-  const show = (d, list) => list.filter(p => p.line > 0).map(p => ({ ...range(d, p), severity: 'error', message: p.text }));
+  const show = (d, list) => list.filter(p => p.line > 0).map(p => ({ ...range(d, p), severity: p.warn ? 'warning' : 'error', message: p.text }));
   const take = v => completionStatus(v.state) === 'active' && acceptCompletion(v);
   const tab = v => { if (take(v)) return true; if (v.state.selection.ranges.some(r => !r.empty)) return indentMore(v); v.dispatch(v.state.replaceSelection('    ')); return true; };
   const view = new EditorView({
@@ -63,6 +63,8 @@ export function createEditor(parent, { doc = '', hint = '', ask, onChange, onRun
       const close = { '{': '}', '(': ')', '[': ']', '"': '"' }[s] || '', { from, to } = view.state.selection.main;
       view.dispatch({ changes: { from, to, insert: s + close }, selection: { anchor: from + s.length }, scrollIntoView: true, userEvent: 'input.type' }); view.focus();
     },
+    /** Курсор одразу там, де писати: у першому порожньому рядку між дужками. */
+    home() { const s = view.state.doc.toString(), m = s.match(/\{\n([ \t]*)\n[ \t]*\}/); if (!m) return; const at = m.index + 2 + m[1].length, pad = m[1] ? '' : '    '; view.dispatch({ changes: { from: at, insert: pad }, selection: { anchor: at + pad.length } }); },
     goto(p) { const r = range(view.state.doc, p); view.dispatch({ selection: { anchor: r.to }, scrollIntoView: true }); view.focus(); },
     marks(problems) { view.dispatch(setDiagnostics(view.state, show(view.state.doc, problems))); },
     destroy() { view.destroy(); },

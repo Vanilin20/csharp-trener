@@ -6,3 +6,7 @@ dist/
 .wrangler/
 .dev.vars
 web/tasks.json
+widget/build/
+/log.txt
+/nums.txt
+/settings.txt

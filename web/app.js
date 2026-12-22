@@ -4,12 +4,15 @@ import { $, $$, esc, head, icon, plural, when, color, syntaxHtml, cats } from '.
 import { sticker } from './stickers.js';
 import { createLid } from './lid.js';
 import { createTask } from './task.js';
+import { applyTheme, themePicker } from './themes.js';
+import { remind, days } from './remind.js';
 import * as runner from './runner.js';
 import qrcode from 'qrcode-generator';
 
 $('.gear').innerHTML = icon('gear');
 const store = new Store(localStorage);
 let blocks = [], tasks = {}, order = [], syncState = '', last = null, fresh = null, lid, work;
+applyTheme(store.get('settings')?.theme);
 const sync = new Sync(store, s => { syncState = s; paintSync(); });
 
 const sols = () => Object.fromEntries(Object.entries(solutions(store.items)).filter(([id]) => tasks[id]));
@@ -50,6 +53,8 @@ document.addEventListener('click', e => { if (e.target.closest('[data-back]')) b
 function route() {
   if (history.state?.step == null) history.replaceState({ step: step + (route.ran ? 1 : 0) }, ''); step = history.state?.step ?? step; route.ran = true;
   const [, page = '', arg = '', sub = ''] = location.hash.split('/'); box.close?.();
+  if (page === 'today') { const id = nextId(); return swap(id && !solvedDays(store.items).has(dayOf()) ? '#/t/' + id : '#/'); }
+  if (page === 'nowidget') { swap('#/settings'); return toast('Віджет ще не встановлено. Спершу завантаж його.'); }
   const at = page === 't' && tasks[arg] || page === 'sandbox' ? 'task' : page === 'b' && blocks.some(b => b.id === arg) ? 'block' : { tasks: 'tasks', codes: 'codes', settings: 'set', link: 'set' }[page] || 'home';
   if (at !== 'task') work.hide(); if (at !== 'home') lid.hide();
   document.body.dataset.at = at; for (const m of $$('main')) m.hidden = m.id !== at;
@@ -80,17 +85,31 @@ function showCodes() {
 // ---------- налаштування ----------
 const settings = () => ({ times: ['12:00', '17:00', '21:00'], ...(store.get('settings') || {}) });
 function paintSync() { const e = $('#sync'); if (e) e.textContent = { sync: 'Синхронізую…', ok: 'Усе збережено на всіх пристроях.', offline: 'Немає інтернету, збережено тут.', error: 'Сервер не відповідає, збережено тут.' }[syncState] || ''; }
+const widgetLink = () => `intent://link/${store.code}#Intent;scheme=sharpyk;S.browser_fallback_url=${encodeURIComponent(location.origin + location.pathname + '#/nowidget')};end`;
+function widget() { // так само виглядає справжній: widget/res/layout/wide.xml
+  const d = solvedDays(store.items), today = dayOf(), n = streak(d, today), done = d.has(today), i = (new Date().getDay() + 6) % 7, r = remind(new Date(), [...d].sort().at(-1) || '', n);
+  return `<img alt="" src="im/n-${r.mood}.webp"><div><b>${n ? days(n) + ' поспіль' : 'Почни серію'}</b><p${done ? '' : ' class="hot"'}>${esc(r.title)}</p><ol>${[...'ПВСЧПСН'].map((c, j) => `<li class="${d.has(shiftDay(today, j - i)) ? 'on' : j === i ? 'now' : ''}">${c}</li>`).join('')}</ol></div>`;
+}
+/** Зразки нагадувань на різний час і різний настрій, з тією самою картинкою й текстом, що прийдуть на телефон. */
+function paintNote(i) {
+  const now = new Date(), at = (h, d = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h), ago = n => shiftDay(dayOf(), -n);
+  const l = [[at(12), ago(1), 12], [at(17), ago(1), 12], [at(21), ago(1), 12], [at(17), ago(3), 4], [at(12), ago(9), 4], [at(12), ago(1), 29]], [h, last, n] = l[i % l.length], x = remind(h, last, n), e = $('#note'); if (!e) return;
+  e.innerHTML = `<span class="nt"><small>Тренажер C#, ${h.getHours()}:00</small><b>${esc(x.title)}</b><span>${esc(x.body)}</span></span><img class="ni" alt="" src="im/n-${x.mood}-i.webp"><img class="nb" alt="" src="im/n-${x.mood}.webp"><span class="na">Виконати задачу</span>`; e.onclick = () => paintNote(i + 1);
+}
 function showSettings() {
   const s = settings(), slots = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
   const qr = () => { const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '#/link/' + store.code); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
   $('#set').innerHTML = head('Налаштування') + `<div class="paper" id="set-body">
-  ${hasServer ? `<section><h2>Нагадування</h2><p>Приходять, доки за день немає жодної задачі.</p>
+  <section class="wide"><h2>Тема</h2>${themePicker(s.theme)}</section>
+  ${hasServer ? `<section class="rem"><h2>Нагадування</h2><p>Приходять, доки за день немає жодної задачі.</p>
     <div class="times">${s.times.map((t, i) => `<select data-t="${i}" aria-label="Нагадування ${i + 1}"><option value="">немає</option>${slots.map(x => `<option${x === t ? ' selected' : ''}>${x}</option>`).join('')}</select>`).join('')}</div>
-    <div class="note"><img alt="" src="im/face.webp"><div><b>Шарпик тримає наклейку</b><p>Задача на сьогодні ще чекає.</p></div></div><div class="row2" id="push"></div></section>
+    <button class="note" id="note" aria-label="Показати інше нагадування"></button><p class="under">Настрій залежить від години й серії. Торкнись, щоб побачити інші.</p><div class="row2" id="push"></div></section>
+  <section class="wid"><h2>Віджет на телефон</h2><div class="wd" aria-hidden="true">${widget()}</div>${/Android/.test(navigator.userAgent) ? `<p>Шарпик із серією на головному екрані. Спершу встанови, потім з'єднай.</p><div class="row2"><a class="btn alt" href="sharpyk.apk" download>Завантажити віджет</a><a class="btn alt" href="${widgetLink()}">З'єднати віджет</a></div><p class="under">Телефон спитає дозволу встановити апку з Chrome, бо її немає в Google Play.</p>` : '<p>Шарпик із серією на головному екрані. Працює на Android: відкрий ці налаштування на телефоні, і тут з\'являться кнопки.</p>'}</section>
   <section><h2>Телефон і ноутбук разом</h2><p>Відкрий камерою цей QR на іншому пристрої або введи там код. Усі коди стануть спільними.</p>
     <div class="pair"><div class="qr">${store.code ? qr() : ''}</div><div><p class="sync">${esc(store.code)}</p><button class="btn alt" id="copy">Скопіювати код</button><p>Не показуй код іншим: з ним видно всі твої коди.</p></div></div>
     <form id="link"><label for="other">Код з іншого пристрою</label><input id="other" type="text" name="c" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"><button class="btn alt">Приєднати</button></form><p id="sync" role="status"></p></section>` : ''}
   <section><h2>Копія у файл</h2><p>У файлі всі твої коди й дні.</p><div class="row2"><button class="btn alt" id="exp">Зберегти копію</button><label class="btn alt" tabindex="0">Відновити з файлу<input type="file" id="imp" accept=".json,application/json" hidden></label></div></section></div>`;
+  for (const b of $$('.themes button')) b.onclick = () => { store.set('settings', { ...settings(), theme: b.dataset.theme }); applyTheme(b.dataset.theme); for (const x of $$('.themes button')) x.setAttribute('aria-pressed', x === b); };
   $$('[data-t]').forEach(e => e.onchange = () => { const v = settings(); v.times = v.times.map((t, i) => i === +e.dataset.t ? e.value : t); store.set('settings', v); toast('Час збережено.'); });
   $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.exportText()], { type: 'application/json' })); a.download = `csharp-kopiia-${dayOf()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); };
   $('#imp').onchange = async e => { try { const n = store.importText(await e.target.files[0].text()); toast(n ? `Відновлено записів: ${n}.` : 'У файлі немає нічого нового.'); sync.soon(0); } catch { toast('Це не схоже на копію тренажера.'); } e.target.value = ''; };
@@ -98,7 +117,7 @@ function showSettings() {
   $('#copy').onclick = async () => { await navigator.clipboard.writeText(store.code); toast('Код скопійовано.'); };
   $('#link').onsubmit = async e => { e.preventDefault(); const c = cleanCode(e.target.c.value); if (!c) return toast('У коді має бути 20 літер і цифр. Перевір, чи все введено.'); await sync.link(c); toast('Пристрої з\'єднано.'); showSettings(); };
   $('label.btn').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#imp').click(); } };
-  paintPush(); paintSync(); return 'Налаштування';
+  paintPush(); paintSync(); paintNote(0); return 'Налаштування';
 }
 async function paintPush() {
   const on = await sync.pushOn(), box = $('#push'); if (!box) return;
@@ -115,9 +134,12 @@ function linkFrom(arg) {
 
 // ---------- запуск ----------
 async function tellWorker() { // щоб нагадування знало про сьогодні навіть без сервера
-  try { const c = await caches.open('trener-state'); const d = solvedDays(store.items); await c.put('/last-day', new Response([...d].sort().at(-1) || '')); await c.put('/streak', new Response(String(streak(d, dayOf())))); } catch { }
+  try { const c = await caches.open('trener-state'); const d = solvedDays(store.items); await c.put('/last-day', new Response([...d].sort().at(-1) || '')); await c.put('/streak', new Response(String(streak(d, dayOf()))));
+    if (d.has(dayOf())) for (const n of await (await navigator.serviceWorker.ready).getNotifications({ tag: 'daily' })) n.close(); // задачу зроблено, нагадування вже зайве
+  } catch { }
 }
 store.on((keys, local) => {
+  if (!local && keys.includes('settings')) applyTheme(settings().theme);
   if (local) sync.soon(); if (keys.some(k => k.startsWith('sol:'))) tellWorker();
   if (!local && ['home', 'tasks', 'codes', 'block'].includes(document.body.dataset.at) && !box.open && !$('#lid.drag')) route();
 });
@@ -125,13 +147,14 @@ addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (document.hidden) sync.now(); else { sync.now(); if (dayOf() !== route.day) { route.day = dayOf(); last = null; if (document.body.dataset.at === 'home') route(); } } });
 addEventListener('online', () => sync.now()); setInterval(() => { if (!document.hidden) sync.now(); }, 60000);
 
-if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
+if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {
     const watch = w => w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) toast('Є нова версія апки.', 'Оновити', () => { work.save(); w.postMessage('go'); }); });
     if (reg.waiting && had) toast('Є нова версія апки.', 'Оновити', () => { work.save(); reg.waiting.postMessage('go'); });
     reg.addEventListener('updatefound', () => watch(reg.installing));
   }).catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'today') go('#/today'); });
   let once; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once) { once = true; location.reload(); } });
 }
 navigator.storage?.persist?.().catch(() => {});
@@ -150,7 +173,9 @@ try {
   });
   work = createTask({
     store, toast, look, sheet, solved: t => sols()[t.id] || [], isToday: t => t.id === nextDaily() && !sols()[t.id], isStart: t => t.id === startId(),
-    startCode: t => t.from && sols()[t.from]?.at(-1)?.code || t.start || '',
+    startCode(t) { // продовження проєкту відкривається з твоїм кодом; якщо в ньому ще не було Main, додаємо
+      const old = t.from && sols()[t.from]?.at(-1)?.code; if (!old) return t.start || ''; const i = (t.start || '').indexOf('class Program'); return t.unity || i < 0 || /\bMain\s*\(/.test(old) ? old : old.trimEnd() + '\n\n' + t.start.slice(i);
+    },
     before: t => t.from && !sols()[t.from] ? tasks[t.from] : null,
     skip(t) { store.set('skip:' + t.id, true); go('#/'); toast('Відкладено. Вона повернеться в кінці, а в блоці доступна завжди.'); },
     startHere(t) { last = null; store.set('start', t.id); toast('Щоденні задачі тепер ідуть звідси.'); },
@@ -161,6 +186,6 @@ try {
       fresh = t.id; swap('#/');
     },
   });
-  if (location.hostname === 'localhost') window.T = { store, tasks, order, cats, runner, route, get ed() { return work.editor; } }; // для перевірок
+  if (location.hostname === 'localhost') window.T = { sticker, blocks, store, tasks, order, cats, runner, route, get ed() { return work.editor; } }; // для перевірок
   route.day = dayOf(); route(); tellWorker(); sync.now().then(() => sync.refreshPush()); runner.boot()?.catch?.(() => {});
 } catch (e) { console.error(e); $('#set').hidden = false; $('#set').innerHTML = '<div class="paper empty"><h1>Задачі не завантажилися</h1><p>Перевір інтернет і онови сторінку.</p></div>'; }

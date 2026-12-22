@@ -8,6 +8,7 @@ for (const d of ['fonts', 'im']) fs.cpSync('web/' + d, `${out}/${d}`, { recursiv
 fs.cpSync(fw, out + '/_framework', { recursive: true }); fs.writeFileSync(out + '/.nojekyll', '');
 const files = {}; const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (f.name[0] !== '.') files[path.relative(out, p).replaceAll('\\', '/')] = crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex').slice(0, 16); } };
 walk(out);
-const list = JSON.stringify(files), version = crypto.createHash('sha256').update(list + fs.readFileSync('web/sw.js')).digest('hex').slice(0, 12);
-fs.writeFileSync(out + '/sw.js', fs.readFileSync('web/sw.js', 'utf8').replace('{/*FILES*/}', () => list).replace('/*VERSION*/', version));
+const list = JSON.stringify(files), version = crypto.createHash('sha256').update(list + fs.readFileSync('web/sw.js') + fs.readFileSync('web/remind.js')).digest('hex').slice(0, 12);
+await esbuild.build({ entryPoints: ['web/sw.js'], bundle: true, format: 'iife', minify: true, target: 'es2022', outfile: out + '/sw.js', logLevel: 'warning', define: { __FILES__: list, __VERSION__: JSON.stringify(version) } });
+fs.copyFileSync('web/sharpyk.apk', out + '/sharpyk.apk'); // віджет для Android: лише завантаження, на пристрої не зберігається
 console.log(`dist готова: файлів ${Object.keys(files).length + 1}, версія ${version}`);

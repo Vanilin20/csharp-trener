@@ -39,10 +39,11 @@ export const syntaxHtml = pages => pages.map(p => `<section><h2>${esc(p.title)}<
 
 // ---------- Шарпик ----------
 const BODY = { stand: { top: 0, chin: .6, cx: .53, splay: 1.4 }, face: { top: 0, chin: 1, cx: .5, depth: .13, splay: .6 } };
+for (const n of ['black', 'siam', 'grey', 'calico']) BODY['crew-' + n] = BODY.face;
 export const cats = [];
-export function cat(canvas, name, o = {}) {
+export function cat(canvas, name, { who = 'Шарпик', ...o } = {}) {
   const src = `im/${name}.webp`; let q;
-  try { q = new Squish(canvas, { pad: .16, max: 9999, ...o }); } catch { const i = Object.assign(new Image(), { src, alt: 'Шарпик', className: 'still' }); canvas.replaceWith(i); return { c: i, pat() {}, wake() {}, solid: () => true, at: () => [0, 0] }; } // без WebGL кіт просто сидить
+  try { q = new Squish(canvas, { pad: .16, max: 9999, ...o }); } catch { const i = Object.assign(new Image(), { src, alt: who, className: 'still' }); canvas.replaceWith(i); return { c: i, pat() {}, wake() {}, solid: () => true, at: () => [0, 0] }; } // без WebGL кіт просто сидить
   const i = new Image(); i.onload = () => q.set(i, { fit: 'stand', body: BODY[name] }); i.src = src;
-  canvas.tabIndex = 0; canvas.setAttribute('role', 'button'); canvas.setAttribute('aria-label', 'Шарпик. Натисни, щоб пожмякати'); cats.push(q); return q;
+  canvas.tabIndex = 0; canvas.setAttribute('role', 'button'); canvas.setAttribute('aria-label', who + '. Натисни, щоб пожмякати'); cats.push(q); return q;
 }
