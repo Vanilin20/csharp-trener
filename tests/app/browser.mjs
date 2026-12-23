@@ -16,7 +16,7 @@ export async function launch(dist = new URL('dist/', ROOT)) {
   const files = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html'; const f = new URL('.' + p, dist); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream', 'cache-control': 'no-cache' }); r.end(b); }); });
   await new Promise(r => files.listen(0, '127.0.0.1', r)); const url = `http://localhost:${files.address().port}/`;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trener-')), kid = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir, '--no-first-run', '--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const end = await new Promise((ok, no) => { let s = ''; kid.stderr.on('data', d => { s += d; const m = /ws:\/\/\S+/.exec(s); if (m) ok(m[0]); }); setTimeout(() => no(new Error('Chrome не запустився ' + s)), 20000); });
+  const end = await new Promise((ok, no) => { let s = ''; kid.stderr.on('data', d => { s += d; const m = /ws:\/\/\S+/.exec(s); if (m) ok(m[0]); }); setTimeout(() => no(new Error('Chrome не запустився ' + s)), 20000).unref(); });
   const ws = new WebSocket(end), calls = new Map(), tabs = new Map(); let n = 0; await new Promise(r => { ws.onopen = r; });
   const send = (method, params = {}, sessionId) => new Promise((ok, no) => { const id = ++n; calls.set(id, { ok, no, method }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
   ws.onmessage = e => { const d = JSON.parse(e.data); if (d.id) { const c = calls.get(d.id); calls.delete(d.id); return d.error ? c.no(new Error(c.method + ': ' + d.error.message)) : c.ok(d.result); } tabs.get(d.sessionId)?.on(d.method, d.params); };
@@ -64,7 +64,7 @@ export async function launch(dist = new URL('dist/', ROOT)) {
     }
     return { tab, env, close: () => send('Target.disposeBrowserContext', { browserContextId }) };
   }
-  return { device, url, wait, async close() { await Promise.race([send('Browser.close'), wait(1500)]); kid.kill(); files.close(); await wait(200); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { } } };
+  return { device, url, wait, async close() { await Promise.race([send('Browser.close'), wait(1500)]); ws.close(); kid.kill(); kid.stderr.destroy(); files.close(); files.closeAllConnections(); await wait(200); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { } } };
 }
 /** Зразкові розв'язки з tasks/*.txt. */
 export function solutions() {

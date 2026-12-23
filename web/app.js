@@ -2,7 +2,8 @@ import { Store, solutions, versions, solvedDays, serie, stateOf, daily, dayOf, s
 import { Sync } from './sync.js';
 import { $, $$, esc, head, icon, plural, when, color, syntaxHtml, cats } from './ui.js';
 import { sticker } from './stickers.js';
-import { createLid } from './lid.js';
+import { createBoard } from './board.js';
+import { offer } from './offer.js';
 import { createTask } from './task.js';
 import { applyTheme } from './themes.js';
 import { createSettings } from './settings.js';
@@ -10,7 +11,7 @@ import * as runner from './runner.js';
 
 $('.gear').innerHTML = icon('gear');
 const store = new Store(localStorage);
-let blocks = [], tasks = {}, order = [], last = null, fresh = null, lid, work;
+let blocks = [], tasks = {}, order = [], last = null, fresh = null, board, work;
 applyTheme(store.get('settings')?.theme);
 const sync = new Sync(store, () => set.paintSync());
 store.onFull = () => toast('На цьому пристрої скінчилося місце, нове не зберігається. Збережи копію у файл і звільни місце.', 'До копії', () => go('#/settings'));
@@ -39,7 +40,8 @@ function sheet(title, html, ...more) {
 /** Мій код до задачі, усі версії. */
 function look(id, extra, pick) {
   const t = tasks[id], mine = versions(sols()[id] || []), s = mine.find(x => x.id === pick) || mine.at(-1), row = Object.assign(document.createElement('div'), { className: 'row2' });
-  if (location.hash !== '#/t/' + id) row.innerHTML = `<a class="btn go" href="#/t/${id}">Відкрити задачу</a>`; if (extra) row.append(extra);
+  const stuck = Object.assign(document.createElement('button'), { className: 'btn alt', textContent: board.has(id) ? 'Зняти з дошки' : 'Приклеїти на дошку', onclick() { const on = board.has(id); on ? board.off(id) : board.on(id); box.close(); toast(on ? 'Наклейка в колекції.' : 'Приклеєно на дошку.'); } });
+  if (location.hash !== '#/t/' + id) row.innerHTML = `<a class="btn go" href="#/t/${id}">Відкрити задачу</a>`; row.append(...[extra, stuck].filter(Boolean));
   sheet(t.title, `<p>${esc(t.block.title)}, ${esc(t.topic)}. ${when(s.at)}</p>${mine.length > 1 ? `<div class="tabs">${mine.map((x, i) => `<button data-p="${esc(x.id)}" aria-pressed="${x === s}">Версія ${i + 1}</button>`).join('')}</div>` : ''}<pre>${color(s.code)}</pre>`, row);
   for (const b of $$('[data-p]', box)) b.onclick = () => look(id, extra, b.dataset.p);
 }
@@ -63,9 +65,9 @@ function route(keep) { // keep: лише оновити те, що на екра
   if (page === 'today') { const id = nextId(); return swap(id && !solvedDays(store.items).has(dayOf()) ? '#/t/' + id : '#/'); }
   if (page === 'nowidget') { swap('#/settings'); return toast('Віджет ще не встановлено. Спершу завантаж його.'); }
   const at = page === 't' && tasks[arg] || page === 'sandbox' ? 'task' : page === 'b' && blocks.some(b => b.id === arg) ? 'block' : { tasks: 'tasks', codes: 'codes', settings: 'set', link: 'set' }[page] || 'home';
-  if (at !== 'task') work.hide(); if (at !== 'home') lid.hide();
+  if (at !== 'task') work.hide(); if (at !== 'home') board.hide();
   document.body.dataset.at = at; for (const m of $$('main')) m.hidden = m.id !== at;
-  const name = { tasks: showTasks, block: () => showBlock(blocks.find(b => b.id === arg), sub === 'syntax'), codes: showCodes, task: () => { const t = page === 't' ? tasks[arg] : null; work.show(t); return t ? t.title : 'Пісочниця'; }, set: () => page === 'link' ? set.link(arg) : set.show(), home: () => { const f = fresh; fresh = null; lid.show(f); } }[at]();
+  const name = { tasks: showTasks, block: () => showBlock(blocks.find(b => b.id === arg), sub === 'syntax'), codes: showCodes, task: () => { const t = page === 't' ? tasks[arg] : null; work.show(t); return t ? t.title : 'Пісочниця'; }, set: () => page === 'link' ? set.link(arg) : set.show(), home: () => { const f = fresh; fresh = null; board.show(f); } }[at]();
   document.title = name ? name + ', Тренажер C#' : 'Тренажер C#'; scrollTo(0, keep === true ? y : 0); for (const q of cats) q.wake();
 }
 
@@ -98,7 +100,7 @@ async function tellWorker() { // щоб нагадування знало про
 store.on((keys, local) => {
   if (!local && keys.includes('settings')) applyTheme(store.get('settings')?.theme);
   if (local) sync.soon(); if (keys.some(k => k.startsWith('sol:'))) tellWorker();
-  if (!local && ['home', 'tasks', 'codes', 'block'].includes(document.body.dataset.at) && !box.open && !$('#lid .st.up')) route(true);
+  if (!local && ['home', 'tasks', 'codes', 'block'].includes(document.body.dataset.at) && !box.open && !$('#board .up, .drawing')) route(true);
 });
 addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (document.hidden) sync.now(); else { sync.now(); if (dayOf() !== route.day) { route.day = dayOf(); last = null; if (document.body.dataset.at === 'home') route(); } } });
@@ -119,12 +121,16 @@ navigator.storage?.persist?.().catch(() => {});
 try {
   blocks = (await (await fetch('tasks.json')).json()).blocks;
   for (const b of blocks) for (const x of b.topics) for (const t of x.tasks) { t.block = b; t.topic = x.title; tasks[t.id] = t; order.push(t.id); }
-  lid = createLid({
-    task: id => tasks[id], look,
+  try { // місця наклейок зі старої версії переїжджають один раз
+    const old = JSON.parse(localStorage.getItem('nakleiky')); if (old) { for (const s of ['w', 'p']) { const mine = Object.fromEntries(Object.entries(old[s] || {}).filter(([id, p]) => tasks[id] && Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))); if (Object.keys(mine).length && !store.get('board:' + s)) store.set('board:' + s, mine); } if (!store.stuck) localStorage.removeItem('nakleiky'); }
+  } catch { }
+  board = createBoard({
+    task: id => tasks[id], look, sheet, toast, get: k => store.get(k), set: (k, v) => store.set(k, v), stuck: () => setTimeout(() => { if (document.body.dataset.at === 'home' && !box.open) offer({ store, sync, toast, sheet, go }); }, 900),
     solved: () => Object.entries(sols()).sort((a, b) => a[1].at(-1).at - b[1].at(-1).at).map(([id]) => id),
     today() {
-      const by = sols(), today = dayOf(), d = solvedDays(store.items), all = Object.values(by).flat().sort((a, b) => a.at - b.at);
-      return { id: nextId(), done: d.has(today), streak: serie(d, today).n, week: Array.from({ length: 7 }, (_, i) => { const day = shiftDay(today, i - 6); return { id: all.findLast(s => s.day === day)?.task, n: +day.slice(8), label: when(day + 'T12:00') }; }) };
+      const by = sols(), today = dayOf(), d = solvedDays(store.items), run = serie(d, today), all = Object.values(by).flat().sort((a, b) => a.at - b.at);
+      return { id: nextId(), done: d.has(today), n: d.size + (d.has(today) ? 0 : 1), streak: run.n, lives: run.lives, total: Object.keys(by).length, all: order.length,
+        week: Array.from({ length: 7 }, (_, i) => { const day = shiftDay(today, i - 6); return { id: all.findLast(s => s.day === day)?.task, saved: run.saved.includes(day), n: +day.slice(8), label: when(day + 'T12:00') }; }) };
     },
     open: id => go(id ? '#/t/' + id : '#/sandbox'),
   });
