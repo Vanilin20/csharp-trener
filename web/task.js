@@ -34,7 +34,7 @@ export function createTask(app) {
     <div id="act"><button class="btn" id="run" title="F5">${icon('play')}<span>Запустити</span></button><button class="btn go" id="check" title="Ctrl+Enter">Перевірити</button></div>
     <details id="cond"><summary><span>Умова</span>${icon('down')}</summary><div class="tabs2" role="tablist"><button role="tab" id="tab-text" aria-controls="t-text">Умова</button><button role="tab" id="tab-syn" aria-controls="t-syn">Синтаксис</button></div><div id="t-text" role="tabpanel" aria-labelledby="tab-text"></div><div id="t-syn" class="syntax one" role="tabpanel" aria-labelledby="tab-syn" hidden></div></details><button class="syn link">Синтаксис</button><div id="code"></div>
     <div id="stat"><div role="status"></div><canvas id="pet"></canvas><div class="crew">${FRIENDS.map(() => '<canvas></canvas>').join('')}</div></div><div id="out" tabindex="0" aria-live="polite"></div><div id="keys" aria-label="Символи">${KEYS.map(k => `<button type="button" tabindex="-1">${esc(k)}</button>`).join('')}</div>`;
-  const crew = [cat($('#pet'), 'face', { pad: 0, tab: -1 }), ...[...box.querySelectorAll('.crew canvas')].map((c, i) => cat(c, 'crew-' + FRIENDS[i][0], { pad: 0, tab: -1, who: FRIENDS[i][1] }))], out = $('#out'), cond = $('#cond'), text = $('#t-text'), side = matchMedia('(min-width:900px),(min-width:560px) and (max-height:480px)'); // side: умова стоїть поруч з кодом
+  const crew = [cat($('#pet'), 'face', { pad: 0, tab: -1 }), ...[...box.querySelectorAll('.crew canvas')].map((c, i) => cat(c, 'crew-' + FRIENDS[i][0], { pad: 0, tab: -1, who: FRIENDS[i][1] }))], out = $('#out'), cond = $('#cond'), text = $('#t-text'), side = matchMedia('(min-width:56.25em),(min-width:35em) and (max-height:30em)'); // side: умова стоїть поруч з кодом
   $('#keys').addEventListener('pointerdown', e => e.target.closest('button') && e.preventDefault()); $('#keys').addEventListener('mousedown', e => e.preventDefault());
   $('#keys').onclick = e => { const b = e.target.closest('button'); if (b) b.textContent === 'Format' ? ed?.format() : ed?.type(b.textContent); };
   $('#run').onclick = () => go(false); $('#check').onclick = () => go(true);
@@ -52,7 +52,7 @@ export function createTask(app) {
   vv?.addEventListener('resize', kb);
   new ResizeObserver(() => box.style.setProperty('--act', $('#act').offsetWidth + 'px')).observe($('#act')); // шапка лишає місце кнопкам, хоч який великий текст
 
-  const loading = () => `Завантажую компілятор${runner.status.part ? `, ${Math.round(runner.status.part * 100)} %` : '…'}`;
+  const loading = () => { const p = Math.floor((runner.status.part || 0) * 100); return p > 99 ? 'Запускаю компілятор…' : p ? `Завантажую компілятор, ${p} %` : 'Завантажую компілятор…'; };
   const say = (html, cls = '') => { $('#stat').className = cls; $('#stat [role=status]').innerHTML = html; };
   const term = createTerm(out, {
     answer: runner.answer, stop: runner.stop, goto: line => { if (!wide.matches) term.close(); ed?.goto({ line, col: 1, endLine: line, endCol: 1 }); },

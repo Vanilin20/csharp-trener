@@ -7,7 +7,7 @@ import { offer, cheer } from './offer.js';
 import { wheel } from './wheel.js';
 import { createTask } from './task.js';
 import { applyTheme } from './themes.js';
-import { createSettings } from './settings.js';
+import { createSettings, saveCopy } from './settings.js';
 import * as runner from './runner.js';
 
 $('.gear').innerHTML = icon('gear');
@@ -71,7 +71,7 @@ const swap = h => { history.replaceState({ step }, '', h); route(); };
 const back = () => step > 0 ? history.back() : swap('#/');
 document.addEventListener('click', e => { if (e.target.closest('[data-back]')) back(); else if (box.open && e.target.closest('#look a')) box.close(); });
 function route(keep) { // keep: лише оновити те, що на екрані
-  const y = scrollY;
+  const y = scrollY, first = !route.ran;
   if (history.state?.step == null) history.replaceState({ step: step + (route.ran ? 1 : 0) }, ''); step = history.state?.step ?? step; route.ran = true;
   const [, page = '', arg = '', sub = ''] = location.hash.split('/'); box.close?.();
   if (page === 'today') { const id = nextId(); return swap(id && !solvedDays(store.items).has(dayOf()) ? '#/t/' + id : '#/'); }
@@ -80,7 +80,9 @@ function route(keep) { // keep: лише оновити те, що на екра
   if (at !== 'task') work.hide(); if (at !== 'home') board.hide();
   document.body.dataset.at = at; for (const m of $$('main')) m.hidden = m.id !== at;
   const name = { tasks: showTasks, block: () => showBlock(blocks.find(b => b.id === arg), sub === 'syntax'), codes: showCodes, task: () => { const t = page === 't' ? tasks[arg] : null; work.show(t); return t ? t.title : 'Пісочниця'; }, set: () => page === 'link' ? set.link(arg) : set.show(), home: () => { const f = fresh; fresh = null; board.show(f); } }[at]();
-  document.title = name ? name + ', Тренажер C#' : 'Тренажер C#'; scrollTo(0, keep === true ? y : 0); for (const q of cats) q.wake();
+  document.title = name ? name + ', Тренажер C#' : 'Тренажер C#'; scrollTo(0, keep === true ? y : 0);
+  if (!first && keep !== true && !document.activeElement?.closest('main:not([hidden]),dialog[open]')) { const h = $('main:not([hidden]) h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } // інакше клавіатура й озвучення губляться на початку сторінки
+  for (const q of cats) q.wake();
 }
 
 // ---------- задачі й блоки ----------
@@ -136,8 +138,9 @@ if ('serviceWorker' in navigator) {
 }
 navigator.storage?.persist?.().catch(() => {});
 
+let came = false;
 try {
-  blocks = (await (await fetch('tasks.json')).json()).blocks;
+  blocks = (await (await fetch('tasks.json')).json()).blocks; came = true;
   for (const b of blocks) for (const x of b.topics) for (const t of x.tasks) { t.block = b; t.topic = x.title; tasks[t.id] = t; order.push(t.id); }
   try { // місця наклейок зі старої версії переїжджають один раз
     const old = JSON.parse(localStorage.getItem('nakleiky')); if (old) { for (const s of ['w', 'p']) { const mine = Object.fromEntries(Object.entries(old[s] || {}).filter(([id, p]) => tasks[id] && Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))); if (Object.keys(mine).length && !store.get('board:' + s)) store.set('board:' + s, mine); } if (!store.stuck) localStorage.removeItem('nakleiky'); }
@@ -169,4 +172,8 @@ try {
   });
   if (location.hostname === 'localhost') window.T = { sticker, blocks, store, sync, tasks, order, cats, runner, route, nextId, get ed() { return work.editor; } }; // для перевірок
   route.day = dayOf(); route(); tellWorker(); sync.now().then(() => sync.refreshPush()); runner.boot()?.catch?.(() => {});
-} catch (e) { console.error(e); $('#set').hidden = false; $('#set').innerHTML = '<div class="paper empty"><h1>Задачі не завантажилися</h1><p>Перевір інтернет і онови сторінку.</p></div>'; }
+} catch (e) {
+  console.error(e); for (const m of $$('main')) m.hidden = m.id !== 'set'; document.body.dataset.at = 'set';
+  $('#set').innerHTML = `<div class="paper empty"><div><h1>${came ? 'Апка не запустилася' : 'Задачі не завантажилися'}</h1><p>${came ? 'Твої коди на місці. Онови сторінку. Якщо не допоможе, збережи копію: з файлу все можна відновити.' : 'Перевір інтернет і онови сторінку. Твої коди на місці.'}</p><div class="row2"><button class="btn go" id="again">Оновити</button><button class="btn alt" id="exp">Зберегти копію</button></div></div></div>`;
+  $('#again').onclick = () => location.reload(); $('#exp').onclick = () => saveCopy(store);
+}

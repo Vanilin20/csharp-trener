@@ -11,6 +11,9 @@ import qrcode from 'qrcode-generator';
 const TIMES = ['17:00', '21:00'], SLOTS = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 const STATE = { sync: 'Синхронізую…', ok: 'Усе збережено на всіх пристроях.', offline: 'Немає інтернету, збережено тут.', error: 'Сервер не відповідає, збережено тут.', unknown: 'Код змінили на іншому пристрої. Введи новий код нижче.', users: 'На сервері закінчилося місце, збережено тут.', path: 'Сервер ще оновлюється, збережено тут.' };
 
+/** Усе своє одним файлом. */
+export function saveCopy(store) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.exportText()], { type: 'application/json' })); a.download = `csharp-kopiia-${dayOf()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
+
 /** app: { store, sync, toast, sheet, home(текст), start() → { block, n, of }, pickStart(після) } */
 export function createSettings({ store, sync, toast, sheet, home, start, pickStart }) {
   let open = false; // код пристрою ховається, доки не попросять показати
@@ -61,7 +64,7 @@ export function createSettings({ store, sync, toast, sheet, home, start, pickSta
     $('#from').onclick = () => pickStart(show);
     for (const b of $$('.themes button')) b.onclick = () => { store.set('settings', { ...settings(), theme: b.dataset.theme }); applyTheme(b.dataset.theme); for (const x of $$('.themes button')) x.setAttribute('aria-pressed', x === b); };
     $$('[data-t]').forEach(e => e.onchange = () => { const v = settings(); store.set('settings', { ...v, times: v.times.map((t, i) => i === +e.dataset.t ? e.value : t) }); toast('Час збережено.'); });
-    $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.exportText()], { type: 'application/json' })); a.download = `csharp-kopiia-${dayOf()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); };
+    $('#exp').onclick = () => saveCopy(store);
     $('#pick').onclick = () => $('#imp').click();
     $('#imp').onchange = async e => { try { const n = store.importText(await e.target.files[0].text()); applyTheme(settings().theme); show(); toast(n ? `Відновлено записів: ${n}.` : 'У файлі немає нічого нового.'); sync.soon(0); } catch { toast('Це не схоже на копію тренажера.'); } };
     scrollTo(0, y); if (!hasServer) return 'Налаштування';
