@@ -9,7 +9,7 @@ function d1() {
 }
 const mk = async () => ({ DB: d1() });
 const C = 'ABCDE-FGHJK-LMNPQ-RSTUV', D = 'ABCDE-FGHJK-LMNPQ-RSTUW';
-const call = async (env, path, body, origin = 'https://vanilin20.github.io') => { const r = await worker.fetch(new Request('https://w' + path, { method: 'POST', headers: { origin }, body: JSON.stringify(body) }), env); return { status: r.status, ...(await r.json()) }; };
+const call = async (env, path, body, origin = 'https://vanilin20.github.io') => { if (path === '/sync' && body.create === undefined && !body.join) body = { ...body, create: true }; const r = await worker.fetch(new Request('https://w' + path, { method: 'POST', headers: { origin }, body: JSON.stringify(body) }), env); return { status: r.status, ...(await r.json()) }; };
 
 test('запис з одного пристрою приходить на інший, чужий код нічого не бачить', async () => {
   const env = await mk();
@@ -39,7 +39,7 @@ test('нагадує у свій час, мовчить після задачі,
   const env = await mk(), sent = []; let status = 201; const real = globalThis.fetch;
   globalThis.fetch = async (u, o) => { sent.push(o.headers); return new Response('', { status }); };
   try {
-    await call(env, '/sync', { code: C, since: 0 }); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/x', tz: 'Europe/Warsaw' });
+    await call(env, '/sync', { code: C, since: 0, changes: [{ k: 'x', v: 1, at: 1 }] }); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/x', tz: 'Europe/Warsaw' });
     const at = h => new Date(`2026-12-22T${h}:00Z`);
     assert.equal(await remind(env, at('11:00')), 1); assert.equal(await remind(env, at('11:30')), 0);
     const { key } = await call(env, "/key", {}), pub = await crypto.subtle.importKey("raw", Buffer.from(key, "base64url"), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
@@ -58,10 +58,69 @@ test("свіжа підписка, яку Google ще не знає, не губ
   const env = await mk(), sent = []; let status = 410; const real = globalThis.fetch;
   globalThis.fetch = async u => { sent.push(String(u)); return new Response("", { status }); };
   try {
-    const a = "https://fcm.googleapis.com/a", b = "https://fcm.googleapis.com/b"; await call(env, "/sync", { code: C, since: 0 });
+    const a = "https://fcm.googleapis.com/a", b = "https://fcm.googleapis.com/b"; await call(env, "/sync", { code: C, since: 0, changes: [{ k: "x", v: 1, at: 1 }] });
     for (const endpoint of [a, b]) await call(env, "/push", { code: C, endpoint, tz: "Europe/Kyiv" });
     for (let i = 0; i < 5; i++) assert.equal((await call(env, "/test", { code: C, endpoint: a })).sent, 0);
     status = 201; assert.equal((await call(env, "/test", { code: C, endpoint: a })).sent, 1); assert.ok(sent.every(x => x === a));
     assert.equal((await call(env, "/test", { code: C })).sent, 2); assert.equal((await call(env, "/test", { code: D, endpoint: a })).sent, 0);
   } finally { globalThis.fetch = real; }
+});
+
+// ---------- після аудиту ----------
+const one = (k, v, at = 5) => ({ code: C, since: 0, create: true, changes: [{ k, v, at }] });
+const withPush = async (status, f) => { const sent = [], real = globalThis.fetch, log = console.error; console.error = () => { }; globalThis.fetch = async u => { sent.push(String(u)); return status(String(u)); }; try { await f(sent); } finally { globalThis.fetch = real; console.error = log; } };
+const count = (env, t) => env.DB.raw.prepare(`SELECT COUNT(*) n FROM ${t}`).get().n;
+
+test('невідомий код: сервер каже, що його немає, і нового профілю не робить', async () => {
+  const env = await mk(); const r = await call(env, '/sync', { code: C, since: 0, create: false, changes: [{ k: 'x', v: 1, at: 1 }] }); assert.equal(r.status, 404); assert.equal(r.error, 'unknown');
+  assert.equal((await call(env, '/sync', { code: C, since: 0, join: true })).status, 404); assert.equal(count(env, 'users'), 0);
+});
+test('порожній профіль не займає місця', async () => {
+  const env = await mk(); const r = await call(env, '/sync', { code: C, since: 0, create: true, changes: [] }); assert.equal(r.status, 200); assert.deepEqual(r.items, []); assert.equal(count(env, 'users'), 0);
+  assert.equal((await call(env, '/sync', one('x', 1))).status, 200); assert.equal(count(env, 'users'), 1);
+});
+test('сто перша людина теж поміщається, старі порожні профілі прибираються', async () => {
+  const env = await mk(); for (let i = 0; i < 101; i++) { const code = 'ABCDE-FGHJK-LMNPQ-RS' + 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[i % 32] + 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[i >> 5] + 'A'; assert.equal((await call(env, '/sync', { ...one('x', 1), code })).status, 200); }
+  env.DB.raw.exec("INSERT INTO users VALUES('empty', 0, '')"); await remind(env, new Date('2026-12-22T03:00:00Z')); assert.equal(count(env, 'users'), 101);
+});
+test('зіпсований час нагадувань в одної людини не заважає іншим', () => withPush(() => new Response('', { status: 201 }), async sent => {
+  const env = await mk(); for (const [code, times] of [[C, 5], [D, ['12:00']]]) { await call(env, '/sync', { ...one('x', 1), code }); env.DB.raw.prepare("INSERT INTO items SELECT id, 'settings', ?, 9, 9 FROM users WHERE id NOT IN (SELECT user FROM items WHERE k='settings')").run(JSON.stringify({ times })); await call(env, '/push', { code, endpoint: 'https://fcm.googleapis.com/' + code, tz: 'Europe/Warsaw' }); }
+  assert.equal(await remind(env, new Date('2026-12-22T11:00:00Z')), 2); // без правильного розкладу діє звичайний
+  env.DB.raw.exec("UPDATE subs SET tz='Нема/Такого' WHERE endpoint LIKE '%RSTUV'"); assert.equal(await remind(env, new Date('2026-12-22T11:00:00Z')), 1); assert.equal(sent.length, 3);
+}));
+test('збій доставки одному не зупиняє решту', () => withPush(u => { if (u.endsWith('/a')) throw new Error('мережа'); return new Response('', { status: 201 }); }, async () => {
+  const env = await mk(); await call(env, '/sync', one('x', 1)); for (const e of ['a', 'b', 'c']) await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/' + e, tz: 'Europe/Warsaw' });
+  assert.equal(await remind(env, new Date('2026-12-22T11:00:00Z')), 2);
+}));
+test('день із майбутнього нагадувань не глушить', () => withPush(() => new Response('', { status: 201 }), async () => {
+  const env = await mk(); await call(env, '/sync', one('sol:1', { task: 't', code: '', at: 1, day: '2099-01-01' })); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/a', tz: 'Europe/Warsaw' });
+  assert.equal(await remind(env, new Date()) >= 0, true); assert.equal(env.DB.raw.prepare('SELECT last_day d FROM users').get().d, ''); env.DB.raw.exec("UPDATE users SET last_day='2099-01-01'"); assert.equal(await remind(env, new Date('2026-12-22T11:00:00Z')), 1);
+}));
+test('осіння зміна годинника не надсилає одне й те саме двічі', () => withPush(() => new Response('', { status: 201 }), async () => {
+  const env = await mk(); await call(env, '/sync', one('settings', { times: ['02:30'] })); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/a', tz: 'Europe/Warsaw' });
+  assert.equal(await remind(env, new Date('2026-10-25T00:30:00Z')), 1); assert.equal(await remind(env, new Date('2026-10-25T01:30:00Z')), 0);
+}));
+test('повний профіль: нових записів не бере, а старі міняти можна', async () => {
+  const env = await mk(); await call(env, '/sync', one('settings', { times: [] })); const id = env.DB.raw.prepare('SELECT id FROM users').get().id, add = env.DB.raw.prepare("INSERT INTO items VALUES(?, ?, '1', 1, 1)"); env.DB.raw.exec('BEGIN'); for (let i = 0; i < 7999; i++) add.run(id, 'k' + i); env.DB.raw.exec('COMMIT');
+  assert.equal((await call(env, '/sync', one('settings', { times: ['12:00'] }, 9))).status, 200); assert.equal((await call(env, '/sync', one('ще', 1))).status, 413);
+});
+test('однаковий час: сервер обирає те саме, що й апка', async () => {
+  for (const [a, b] of [['a', 'b'], ['b', 'a']]) { const env = await mk(); await call(env, '/sync', one('x', a)); assert.equal((await call(env, '/sync', one('x', b))).items[0].v, 'b'); }
+});
+test('новий код: усе переїжджає, старий більше нічого не бачить', async () => {
+  const env = await mk(); await call(env, '/sync', one('x', 1)); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/a', tz: 'Europe/Warsaw' });
+  assert.equal((await call(env, '/move', { code: C, to: D })).status, 200); assert.equal((await call(env, '/sync', { code: C, since: 0, create: false })).status, 404); assert.equal((await call(env, '/sync', { code: D, since: 0, create: false })).items.length, 1);
+  await call(env, '/sync', one('y', 1)); assert.equal((await call(env, '/move', { code: C, to: D })).status, 409); assert.equal((await call(env, '/move', { code: C, to: 'x' })).status, 400);
+});
+test('видалити мої дані: на сервері не лишається нічого', async () => {
+  const env = await mk(); await call(env, '/sync', one('x', 1)); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/a', tz: 'Europe/Warsaw' }); await call(env, '/sync', { ...one('x', 1), code: D });
+  assert.equal((await call(env, '/forget', { code: C })).status, 200); assert.deepEqual(['users', 'items', 'subs'].map(t => count(env, t)), [1, 1, 0]);
+});
+test('віджет отримує лише дні', async () => {
+  const env = await mk(); await call(env, '/sync', { code: C, since: 0, create: true, changes: [['1', '2026-12-20'], ['2', '2026-12-21'], ['3', '2026-12-21']].map(([n, day]) => ({ k: 'sol:' + n, v: { task: 't', code: 'секрет', at: 1, day }, at: 1 })) });
+  const r = await call(env, '/days', { code: C }); assert.deepEqual(r, { status: 200, days: ['2026-12-20', '2026-12-21'] }); assert.equal((await call(env, '/days', { code: D })).status, 404);
+});
+test('забагато запитів і завеликий пакет відхиляються', async () => {
+  const env = await mk(); let left = 2; env.RATE = { limit: async () => ({ success: left-- > 0 }) }; await call(env, '/key', {}); await call(env, '/key', {}); assert.equal((await call(env, '/key', {})).status, 429);
+  const big = await worker.fetch(new Request('https://w/sync', { method: 'POST', headers: { origin: 'https://vanilin20.github.io', 'content-length': '9000000' }, body: '{}' }), await mk()); assert.equal(big.status, 413);
 });

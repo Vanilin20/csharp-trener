@@ -10,3 +10,9 @@ database_id = "c730f189-d55a-400f-b37c-f2a2bba61d29"
 # Двічі на годину дивиться, кому час нагадати
 [triggers]
 crons = ["0,30 * * * *"]
+
+# Не більше 120 запитів за хвилину з однієї адреси
+[[ratelimits]]
+name = "RATE"
+namespace_id = "5188"
+simple = { limit = 120, period = 60 }

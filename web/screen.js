@@ -8,7 +8,7 @@ export class Screen {
   row(y) { while (this.base + this.rows.length <= y) { this.dirty.add(this.base + this.rows.length); this.rows.push([]); } if (y < this.base) return []; this.dirty.add(y); return this.rows[y - this.base]; }
   trim() { if (this.rows.length > KEEP + 200) { const n = this.rows.length - KEEP; this.rows.splice(0, n); this.base += n; } }
   put(ch, css) {
-    if (this.x >= this.width) { this.x = 0; this.y++; } const r = this.row(this.y); while (r.length < this.x) r.push([' ', '']);
+    if (this.x >= this.width) { this.x = 0; this.y++; if (this.rows.length > KEEP + 200) this.trim(); } const r = this.row(this.y); while (r.length < this.x) r.push([' ', '']);
     r[this.x++] = [ch, css]; if (ch.length > 1) { if (this.x < this.width) r[this.x] = ['', css]; this.x++; }
   }
   /** cls: свій клас замість кольору програми (те, що ввела людина). */
