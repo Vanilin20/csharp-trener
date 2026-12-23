@@ -26,8 +26,9 @@ export function createBoard(app) {
   // береться з дотику, а не з відпускання: після швидкого штриха Chrome ковтає перший клік
   const press = (b, f) => { let at = -1e4; b.onpointerdown = e => { if (!e.button) { at = e.timeStamp; f(); } }; b.onclick = e => { if (e.timeStamp - at > 1500) f(); }; };
   for (const b of $$('[data-tool]', tray)) press(b, () => take(b.dataset.tool === 'e' ? 'e' : +b.dataset.tool));
-  $('#wipe').onclick = () => { ink.clear(); take(null); app.toast('Дошку витерто.', 'Повернути', () => ink.undo()); };
-  $('.heap', tray).onclick = () => { take(null); album(); };
+  const soft = (b, f) => { b.onpointerup = e => { const r = b.getBoundingClientRect(); if (!e.button && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) afterClick(f); }; b.onclick = f; }; // те саме, але спрацьовує з відпускання
+  soft($('#wipe'), () => { ink.clear(); take(null); app.toast('Дошку витерто.', 'Повернути', () => ink.undo()); });
+  soft($('.heap', tray), () => { take(null); album(); });
   addEventListener('keydown', e => { if (home.hidden || $('#look').open) return; if (e.key === 'Escape' && tool !== null) take(null); if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && ink.undo()) e.preventDefault(); });
   function draw2(e) { // палець чи миша веде маркер; другий палець не заважає
     if (e.button || busy) return; const L = board.getBoundingClientRect(), at = m => [m.clientX - L.left, m.clientY - L.top], id = e.pointerId; e.preventDefault(); e.stopPropagation(); face.setPointerCapture(id); ink.begin(tool, ...at(e)); block(e, L);
@@ -101,7 +102,7 @@ export function createBoard(app) {
     const L = [['pointermove', move], ['pointerup', end], ['pointercancel', end]]; s.tilt = 0; for (const [n, f] of L) el.addEventListener(n, f); e.preventDefault();
   }
   // на телефоні браузер шле клік уже після відпускання: картка відкривається з ним, а не до нього, інакше він її закриє
-  function afterClick(f) { const go = e => { e.stopPropagation(); e.preventDefault(); clearTimeout(t); f(); }, t = setTimeout(() => removeEventListener('click', go, true), 400); addEventListener('click', go, { capture: true, once: true }); }
+  function afterClick(f) { const go = e => { e.stopPropagation(); e.preventDefault(); clearTimeout(t); f(); }, t = setTimeout(() => { removeEventListener('click', go, true); f(); }, 260); addEventListener('click', go, { capture: true, once: true }); }
   function tap(s) {
     if (s === prize) return won ? stick() : tell();
     const b = Object.assign(document.createElement('button'), { className: 'btn alt', textContent: 'Переклеїти', onclick() { $('#look').close(); placing = s; home.classList.add('placing'); note('Натисни місце на дошці'); } }); app.look(s.id, b);

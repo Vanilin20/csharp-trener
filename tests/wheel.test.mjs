@@ -1,0 +1,3 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; globalThis.matchMedia ??= () => ({ matches: false }); const { place } = await import('../web/wheel.js');
+test('середній рядок барабана лежить рівно, сусіди відхиляються однаково', () => { const m = place(0), a = place(1), b = place(-1); assert.deepEqual([m.y, m.z, m.turn + 0, m.show], [0, 0, 0, 1]); assert.ok(Math.abs(a.y + b.y) < 1e-9 && a.z === b.z && a.turn === -b.turn && a.z < 0); });
+test('далекі рядки ховаються за барабаном, ніхто не перекриває сусіда', () => { assert.equal(place(3.7).show, 0); let y = -1e9; for (let d = -3; d <= 3; d++) { const at = place(d).y + d * 50; assert.ok(at > y); y = at; } });

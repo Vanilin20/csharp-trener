@@ -9,7 +9,7 @@ for (const [name, o, s] of [['на ноутбуці', { w: 1366, h: 768 }, 'w'],
   const t = await (await dev(o)).tab('#/'); await t.click('[data-tool="1"]'); await t.drag(await on(t, '#board', .15, .5), await on(t, '#board', .45, .55));
   assert.equal(await lines(t, s), 6); assert.match(await t.ev(`T.store.get('ink:${s}').split(';').at(-1)`), /^1 /); // п'ять ліній напису C# і нова
   await t.click('[data-tool="e"]'); await t.drag(await on(t, '#board', .3, .4), await on(t, '#board', .3, .66)); assert.equal(await lines(t, s), 7); // лінія розділилася
-  await t.click('#wipe'); assert.equal(await lines(t, s), 0); await t.click('#toast button'); assert.equal(await lines(t, s), 7);
+  await t.click('#wipe'); await t.until(`T.store.get('ink:${s}')===''`, 2000); await t.click('#toast button'); assert.equal(await lines(t, s), 7);
   await t.open('#/'); assert.equal(await lines(t, s), 7); assert.equal(await t.ev(`(()=>{const c=document.querySelector('#ink'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return d.some(Boolean)})()`), true); assert.deepEqual(t.errors, []);
 });
 test('поки маркер у руці, наклейки не рухаються, а поклав і тягаєш далі', async () => {
@@ -26,4 +26,17 @@ test('наклейки зі старої версії лишаються на с
   const d = await dev({ w: 390, h: 844 }), t = await d.tab('#/tasks'); await t.ev(did(3)); await t.ev(`localStorage.setItem('nakleiky',JSON.stringify({w:{[T.order[1]]:[.2,.3,5]},p:{[T.order[2]]:[.4,.5,-3],'чуже':[1,2,3]}}))`); await t.open('#/');
   assert.deepEqual(await t.ev(`[T.store.get('board:w'),T.store.get('board:p')].map(b=>Object.values(b))`), [[[.2, .3, 5]], [[.4, .5, -3]]]); assert.equal(await t.ev(`document.querySelectorAll('#stick .st').length`), 1);
   await t.ev(`T.store.set('board:p',{})`); await t.open('#/'); assert.deepEqual(await t.get('board:p'), {}); // переносимо один раз
+});
+for (const [name, o] of [['мишею', { w: 1366, h: 768 }], ['пальцем', { w: 390, h: 844 }]]) test('барабан крутиться ' + name + ' і міняє щоденну задачу', async () => {
+  const t = await (await dev(o)).tab('#/tasks'); await t.click('.from'); await B.wait(350); const [x, y, w, h] = await t.ev(box('.drum')), sel = i => t.ev(`document.querySelectorAll('.drum')[${i}].querySelector('[aria-selected=true]').innerText.trim()`), first = await sel(0);
+  await t.drag([x + w / 2, y + h * .75], [x + w / 2, y + h * .35], 14, 160); await B.wait(900); const blk = await sel(0); assert.notEqual(blk, first); assert.equal(await sel(1), await t.ev(`Object.values(T.tasks).find(q=>q.block.title===${JSON.stringify(blk)}).title`)); // друге колесо стало на початок блоку
+  await t.ev(`document.querySelectorAll('.drum')[1].focus()`); await t.key('ArrowDown', { vk: 40 }); await t.key('ArrowDown', { vk: 40 }); await B.wait(200); const want = await sel(1); await t.click('#look .go'); assert.equal(await t.ev(`T.tasks[T.store.get('start')].title`), want); assert.match(await t.ev(`document.querySelector('.from').innerText`), new RegExp(want.replace(/[^\w ]/g, '.'))); assert.deepEqual(t.errors, []);
+});
+test('розв\'язана задача в блоці й у списку відкриває свій код, нова відкриває редактор', async () => {
+  const t = await (await dev({ w: 1366, h: 768 })).tab('#/tasks'); await t.ev(did(2)); await t.go('#/codes'); await t.go('#/b/' + await t.ev(`T.tasks[T.order[1]].block.id`)); await t.click('.leaf a.on'); assert.equal(await t.ev(`document.querySelector('#look').open`), true); assert.match(await t.ev(`document.querySelector('#look').innerText`), /Розв'язати ще раз/);
+  await t.ev(`document.querySelector('#look').close()`); await t.go('#/tasks'); await t.click('.bit.on'); assert.equal(await t.ev(`document.querySelector('#look').open`), true); await t.ev(`document.querySelector('#look').close()`); await t.click('.bit:not(.on)'); await t.until(`document.body.dataset.at==='task'`);
+});
+test('пошук у моїх кодах знаходить за назвою й за кодом', async () => {
+  const t = await (await dev({ w: 390, h: 844 })).tab('#/tasks'); await t.ev(did(10)); await t.ev(`T.store.set('sol:z',{task:T.order[20],code:'// жирафа',at:Date.now(),day:new Date().toLocaleDateString('sv')})`); await t.go('#/codes'); const n = () => t.ev(`[...document.querySelectorAll('.codes li')].filter(e=>e.checkVisibility()).length`);
+  assert.equal(await n(), 11); await t.click('.find input'); await t.type('ЖИРАФ'); assert.equal(await n(), 1); await t.type('ъъ'); assert.equal(await n(), 0); assert.match(await t.ev(`document.querySelector('.none').innerText`), /не знайшлося/);
 });

@@ -9,7 +9,8 @@ export const wide = matchMedia('(min-width:900px)'), calm = matchMedia('(prefers
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const plural = (n, a, b, c) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c; };
 export const days = n => `${n} ${plural(n, 'день', 'дні', 'днів')}`;
-export const when = at => new Date(at).toLocaleDateString('uk', { day: 'numeric', month: 'long' }).replace(' ', '\u00a0');
+/** Дата словами; рік лише тоді, коли він не цей. */
+export const when = at => { const d = new Date(at), old = d.getFullYear() !== new Date().getFullYear(); return d.toLocaleDateString('uk', { day: 'numeric', month: 'long' }).replace(' ', '\u00a0') + (old ? ' ' + d.getFullYear() : ''); };
 export const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${{ back: '<path d="M15 5l-7 7 7 7"/>', play: '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', down: '<path d="M6 9l6 6 6-6"/>' }[n]}</svg>`;
 export const head = (title, extra = '') => `<header class="top"><button class="ic" data-back aria-label="Назад">${icon('back')}</button><h1>${title}</h1>${extra}</header>`;
 /** Розмір заголовка від найдовшого слова й від довжини всього напису. */

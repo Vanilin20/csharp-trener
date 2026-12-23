@@ -4,6 +4,7 @@ import { $, $$, esc, head, icon, plural, when, color, syntaxHtml, cats } from '.
 import { sticker } from './stickers.js';
 import { createBoard } from './board.js';
 import { offer } from './offer.js';
+import { wheel } from './wheel.js';
 import { createTask } from './task.js';
 import { applyTheme } from './themes.js';
 import { createSettings } from './settings.js';
@@ -40,15 +41,26 @@ function sheet(title, html, ...more) {
 /** Мій код до задачі, усі версії. */
 function look(id, extra, pick) {
   const t = tasks[id], mine = versions(sols()[id] || []), s = mine.find(x => x.id === pick) || mine.at(-1), row = Object.assign(document.createElement('div'), { className: 'row2' });
-  const stuck = Object.assign(document.createElement('button'), { className: 'btn alt', textContent: board.has(id) ? 'Зняти з дошки' : 'Приклеїти на дошку', onclick() { const on = board.has(id); on ? board.off(id) : board.on(id); box.close(); toast(on ? 'Наклейка в колекції.' : 'Приклеєно на дошку.'); } });
-  if (location.hash !== '#/t/' + id) row.innerHTML = `<a class="btn go" href="#/t/${id}">Відкрити задачу</a>`; row.append(...[extra, stuck].filter(Boolean));
-  sheet(t.title, `<p>${esc(t.block.title)}, ${esc(t.topic)}. ${when(s.at)}</p>${mine.length > 1 ? `<div class="tabs">${mine.map((x, i) => `<button data-p="${esc(x.id)}" aria-pressed="${x === s}">Версія ${i + 1}</button>`).join('')}</div>` : ''}<pre>${color(s.code)}</pre>`, row);
+  const btn = (textContent, onclick) => Object.assign(document.createElement('button'), { className: 'btn alt', textContent, onclick }), on = board.has(id);
+  if (location.hash !== '#/t/' + id) row.innerHTML = `<a class="btn go" href="#/t/${id}">Розв'язати ще раз</a>`;
+  row.append(btn('Скопіювати', async () => { try { await navigator.clipboard.writeText(s.code); toast('Код скопійовано.'); } catch { getSelection().selectAllChildren($('pre', box)); toast('Браузер не дав скопіювати. Код виділено, скопіюй його вручну.'); } }));
+  row.append(...[extra, btn(on ? 'Зняти з дошки' : 'Приклеїти на дошку', () => { on ? board.off(id) : board.on(id); box.close(); toast(on ? 'Наклейка в колекції.' : 'Приклеєно на дошку.'); })].filter(Boolean));
+  sheet(t.title, `<p>${esc(t.block.title)}, ${esc(t.topic)}. ${when(s.at)}</p>${mine.length > 1 ? `<div class="tabs">${mine.map((x, i) => `<button data-p="${esc(x.id)}" aria-pressed="${x === s}">Версія ${i + 1}</button>`).join('')}</div>` : ''}<pre>${color(s.code)}</pre>`, row); $('h2', box).lang = 'en';
   for (const b of $$('[data-p]', box)) b.onclick = () => look(id, extra, b.dataset.p);
+}
+/** Два колеса: блок і задача в ньому. Звідси далі йдуть щоденні задачі. */
+function pickStart(after) {
+  const by = sols(), first = tasks[startId()], note = document.createElement('p'), pair = Object.assign(document.createElement('div'), { className: 'wheels' }), yes = Object.assign(document.createElement('button'), { className: 'btn go', textContent: 'Іти звідси' }); let list = [];
+  const say = () => { const id = daily(order, x => !!by[x], x => !!store.get('skip:' + x), list[two.at].id); note.innerHTML = id ? `Наступна щоденна: <b lang="en">${esc(tasks[id].title)}</b>` : 'Усі задачі вже розв\'язано.'; };
+  const fill = (i, at = 0) => { list = blockTasks(blocks[i]); two.set(list.map(t => ({ html: esc(t.title), lang: 'en', off: !!by[t.id] })), at); say(); };
+  const one = wheel({ label: 'Блок', turn: i => { const l = blockTasks(blocks[i]); fill(i, Math.max(0, l.findIndex(t => !by[t.id]))); } }), two = wheel({ label: 'Задача в блоці', turn: say });
+  pair.append(one.el, two.el); yes.onclick = () => { last = null; store.set('start', list[two.at].id); box.close(); toast('Щоденні задачі тепер ідуть звідси.'); after?.(); };
+  sheet('Звідки йти щодня', '', pair, note, yes); note.className = 'pick'; const b = blocks.indexOf(first.block); one.set(blocks.map(x => ({ html: esc(x.title) })), b); fill(b, blockTasks(first.block).indexOf(first)); one.focus();
 }
 
 const set = createSettings({
   store, sync, toast, sheet, home: text => { swap('#/'); toast(text); },
-  start() { const t = tasks[startId()], l = blockTasks(t.block); return { block: t.block.title, n: l.indexOf(t) + 1, of: l.length }; }, pickStart: () => {},
+  start() { const t = tasks[startId()], l = blockTasks(t.block); return { block: t.block.title, n: l.indexOf(t) + 1, of: l.length }; }, pickStart,
 });
 
 // ---------- маршрути ----------
@@ -72,23 +84,28 @@ function route(keep) { // keep: лише оновити те, що на екра
 }
 
 // ---------- задачі й блоки ----------
-const bit = (t, by) => `<i class="bit${by[t.id] ? ' on' : ''}">${by[t.id] ? sticker(t)[1] : ''}</i>`;
+/** Розв'язана задача скрізь однаково: наклейка відкриває твій код. */
+const opens = e => { const a = e.target.closest('[data-look]'); if (a) { e.preventDefault(); look(a.dataset.look); } };
+for (const id of ['tasks', 'block', 'codes']) $('#' + id).addEventListener('click', opens);
+const nothing = (img, text, more = '') => `<div class="paper empty"><img src="im/${img}.webp" alt="" width="170" height="170"><div><p>${text}</p>${more}</div></div>`;
 function showTasks() {
-  const by = sols(); $('#tasks').innerHTML = head('Усі задачі', `<span class="sum">${Object.keys(by).length} з ${order.length}</span>`) + `<ul class="paper blocks">${blocks.map(b => { const l = blockTasks(b), n = l.filter(t => by[t.id]).length; return `<li><a href="#/b/${b.id}"><b>${esc(b.title)}</b><small>${n ? n + ' з ' : ''}${l.length}</small><span class="row">${l.map(t => bit(t, by)).join('')}</span></a></li>`; }).join('')}</ul>`;
-  return 'Усі задачі';
+  const by = sols(), today = nextDaily(by), s = tasks[today];
+  $('#tasks').innerHTML = head('Усі задачі', `<span class="sum">${Object.keys(by).length} з ${order.length}</span>`) + `<button class="paper from"><span>${s ? `Далі за планом <b lang="en">${esc(s.title)}</b>, блок «${esc(s.block.title)}»` : 'Усі задачі розв\'язано'}</span><u>Змінити</u></button><ul class="paper blocks">${blocks.map(b => { const l = blockTasks(b), n = l.filter(t => by[t.id]).length; return `<li><h2><a href="#/b/${b.id}">${esc(b.title)}</a></h2><small>${n ? n + ' з ' : ''}${l.length}</small><span class="row" aria-hidden="true">${l.map(t => `<a tabindex="-1" class="bit${by[t.id] ? ' on' : t.id === today ? ' now' : ''}" href="#/t/${t.id}" title="${esc(t.title)}"${by[t.id] ? ` data-look="${t.id}"` : ''}>${by[t.id] ? sticker(t)[1] : ''}</a>`).join('')}</span></li>`; }).join('')}</ul>`;
+  $('.from').onclick = () => pickStart(showTasks); return 'Усі задачі';
 }
 function showBlock(b, syntax) {
-  const by = sols(), l = blockTasks(b), today = nextId(), at = '#/b/' + b.id, tab = (h, t, on) => `<a role="tab" href="${h}" aria-selected="${on}">${t}</a>`;
+  const by = sols(), l = blockTasks(b), today = nextId(), at = '#/b/' + b.id, tab = (h, t, on) => `<a role="tab" href="${h}" aria-selected="${on}" tabindex="${on ? 0 : -1}">${t}</a>`, tag = t => t.id === today ? '<small class="now">сьогодні</small>' : t.tag ? `<small>${t.tag === 'олімп' ? 'олімпіадна' : 'проєкт'}</small>` : '';
   $('#block').innerHTML = head(esc(b.title), `<span class="sum">${l.filter(t => by[t.id]).length} з ${l.length}</span>`) + `<div class="tabs2" role="tablist">${tab(at + '/syntax', 'Синтаксис', syntax)}${tab(at, 'Вправи', !syntax)}</div>` + (syntax ? `<div class="paper syntax" role="tabpanel">${syntaxHtml(b.syntax)}</div>`
-    : `<div class="paper topics" role="tabpanel">${b.topics.map(x => `<section><h2>${esc(x.title)}</h2><ul>${x.tasks.map(t => `<li><a href="#/t/${t.id}">${bit(t, by)}<span>${esc(t.title)}</span>${t.id === today ? '<small class="now">сьогодні</small>' : t.tag ? `<small>${t.tag === 'олімп' ? 'олімпіадна' : 'проєкт'}</small>` : ''}</a></li>`).join('')}</ul></section>`).join('')}</div>${l.some(t => t.id === startId()) ? '' : '<button class="btn alt" id="start">Іти щодня з цього блоку</button>'}`);
-  for (const a of $$('.tabs2 a')) a.onclick = e => { e.preventDefault(); if (a.getAttribute('aria-selected') === 'true') return; swap(a.getAttribute('href')); }; // вкладка не додає кроку в «Назад»
-  $('#start')?.addEventListener('click', () => { last = null; store.set('start', l[0].id); showBlock(b, syntax); toast('Щоденні задачі тепер ідуть звідси.'); });
+    : `<div class="paper leaf" role="tabpanel">${b.topics.map(x => `<section><h2>${esc(x.title)}</h2><ul>${x.tasks.map(t => `<li><a href="#/t/${t.id}" class="${by[t.id] ? 'on' : t.id === today ? 'now' : ''}"${by[t.id] ? ` data-look="${t.id}"` : ''}><i>${sticker(t)[1]}</i><span lang="en">${esc(t.title)}</span>${by[t.id] ? '<small class="sr">розв\'язано</small>' : tag(t)}</a></li>`).join('')}</ul></section>`).join('')}</div>`);
+  const flip = a => { if (a.getAttribute('aria-selected') === 'true') return; const h = a.getAttribute('href'); swap(h); $(`.tabs2 a[href="${h}"]`).focus({ preventScroll: true }); }; // вкладка не додає кроку в «Назад»
+  for (const a of $$('.tabs2 a')) { a.onclick = e => { e.preventDefault(); flip(a); }; a.onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); flip(a.nextElementSibling || a.previousElementSibling); } }; }
   return b.title;
 }
 function showCodes() {
-  const by = sols(), l = Object.entries(by).map(([id, v]) => [tasks[id], v]).sort((a, b) => b[1].at(-1).at - a[1].at(-1).at);
-  $('#codes').innerHTML = head('Мої коди') + (l.length ? `<ul class="paper codes">${l.map(([t, v]) => `<li><button data-look="${t.id}"><i>${sticker(t)[1]}</i><span><b>${esc(t.title)}</b><small>${when(v.at(-1).at)}, ${esc(t.topic)}${versions(v).length > 1 ? `, ${versions(v).length} ${plural(versions(v).length, 'версія', 'версії', 'версій')}` : ''}</small></span></button></li>`).join('')}</ul>` : '<div class="paper empty"><p>Тут будуть усі твої зараховані коди. Розв\'яжи першу задачу, і вона з\'явиться.</p><a class="btn go" href="#/">Виконати задачу дня</a></div>');
-  for (const b of $$('[data-look]')) b.onclick = () => look(b.dataset.look); return 'Мої коди';
+  const by = sols(), l = Object.entries(by).map(([id, v]) => [tasks[id], v]).sort((a, b) => b[1].at(-1).at - a[1].at(-1).at), many = l.length > 8;
+  $('#codes').innerHTML = head('Мої коди', l.length ? `<span class="sum">${l.length}</span>` : '') + (l.length ? `${many ? `<label class="find"><span class="sr">Пошук у моїх кодах</span><input type="search" placeholder="Назва, тема або слово з коду" autocomplete="off" spellcheck="false" enterkeyhint="search" value="${esc(showCodes.q || '')}"></label>` : ''}<ul class="paper codes">${l.map(([t, v]) => `<li><button data-look="${t.id}"><i>${sticker(t)[1]}</i><span><b lang="en">${esc(t.title)}</b><small>${when(v.at(-1).at)}, ${esc(t.topic)}${versions(v).length > 1 ? `, ${versions(v).length} ${plural(versions(v).length, 'версія', 'версії', 'версій')}` : ''}</small></span></button></li>`).join('')}</ul><p class="none" role="status"></p>` : nothing('w-wait', 'Тут будуть усі твої зараховані коди. Розв\'яжи першу задачу, і вона з\'явиться.', '<a class="btn go" href="#/">До задачі дня</a>'));
+  const f = $('.find input'); if (f) (f.oninput = () => { const q = (showCodes.q = f.value).trim().toLowerCase(); let n = 0; $$('.codes li').forEach((li, i) => { const [t, v] = l[i]; n += !(li.hidden = !(t.title + ' ' + t.topic + ' ' + t.block.title + ' ' + v.map(x => x.code).join(' ')).toLowerCase().includes(q)); }); $('.codes').hidden = !n; $('.none').textContent = n ? '' : 'Нічого такого не знайшлося.'; })();
+  return 'Мої коди';
 }
 
 // ---------- запуск ----------
@@ -135,13 +152,12 @@ try {
     open: id => go(id ? '#/t/' + id : '#/sandbox'),
   });
   work = createTask({
-    store, toast, look, sheet, solved: t => versions(sols()[t.id] || []), isToday: t => t.id === nextDaily() && !sols()[t.id], isStart: t => t.id === startId(),
+    store, toast, look, sheet, solved: t => versions(sols()[t.id] || []), isToday: t => t.id === nextDaily() && !sols()[t.id],
     startCode(t) { // продовження проєкту відкривається з твоїм кодом; якщо в ньому ще не було Main, додаємо
       const old = t.from && sols()[t.from]?.at(-1)?.code; if (!old) return t.start || ''; const i = (t.start || '').indexOf('class Program'); return t.unity || i < 0 || /\bMain\s*\(/.test(old) ? old : old.trimEnd() + '\n\n' + t.start.slice(i);
     },
     before: t => t.from && !sols()[t.from] ? tasks[t.from] : null,
     skip(t) { store.set('skip:' + t.id, true); go('#/'); toast('Відкладено. Вона повернеться в кінці, а в блоці доступна завжди.'); },
-    startHere(t) { last = null; store.set('start', t.id); toast('Щоденні задачі тепер ідуть звідси.'); },
     /** Зараховано: нова наклейка їде на головну; повтор лише зберігає ще одну версію. */
     pass(t, code, here) {
       const again = !!sols()[t.id]; store.addSolution(t.id, code); if (store.get('skip:' + t.id)) store.set('skip:' + t.id, null); last = t.id;

@@ -116,11 +116,11 @@ export function createTask(app) {
         ${t.need?.length ? `<p>Використай: ${t.need.map(n => `<code>${esc(n)}</code>`).join(', ')}</p>` : ''}${t.ban?.length ? `<p>Не використовуй: ${t.ban.map(n => `<code>${esc(n)}</code>`).join(', ')}</p>` : ''}
         <div class="io">${ex.main != null ? t.unity ? io('Як твій код використають', ex.main) : '' : ex.in ? io('Ввід', ex.in) : ''}${io(ex.main != null && !t.unity ? 'Що має вивести Main' : 'Вивід', ex.out)}</div>
         <details class="hint"><summary>Підказка ${icon('down')}</summary><pre>${skeleton(t.hint)}</pre></details>
-        <div class="more">${mine.length ? `<button id="mine">Мої коди: ${mine.length}</button>` : ''}<button id="other" hidden>Код з іншого пристрою</button><button id="reset">Почати спочатку</button>${app.isToday(t) ? '<button id="skip">Відкласти на потім</button>' : ''}${app.isStart(t) ? '' : '<button id="from">Іти щодня з цієї задачі</button>'}</div>`;
+        <div class="more">${mine.length ? `<button id="mine">Мої коди: ${mine.length}</button>` : ''}<button id="other" hidden>Код з іншого пристрою</button><button id="reset">Почати спочатку</button>${app.isToday(t) ? '<button id="skip">Відкласти на потім</button>' : ''}</div>`;
       const old = t && store.get('draft:' + t.id); cond.open = !!t || wide.matches; text.scrollTop = cond.scrollTop = 0;
       ed = createEditor($('#code'), { doc: t ? old == null ? blank : t.unity || ex.main != null ? old : wrap(old) : !sand?.code?.trim() || sand.code === 'Console.WriteLine("Привіт!");\n' ? SAND : wrap(sand.code), hint: mine.length ? 'Твій код збережено в «Мої коди». Тут можна написати інакше.' : '', ask: (k, d) => runner.ask(k, { ...d, unity: !!t?.unity }), say: app.toast, onChange: later, onRun: () => go(false), onCheck: () => go(!!t), onProblems: p => { errs = p.filter(x => !x.warn); warns = p.length - errs.length; idle(); } });
       known = ed.text; ed.view.contentDOM.addEventListener('focus', () => { if (!wide.matches) cond.open = false; });
-      if (ed.text === blank) ed.home(); $('#mine')?.addEventListener('click', () => app.look(t.id)); $('#skip')?.addEventListener('click', () => app.skip(t)); $('#from')?.addEventListener('click', e => { e.target.remove(); app.startHere(t); });
+      if (ed.text === blank) ed.home(); $('#mine')?.addEventListener('click', () => app.look(t.id)); $('#skip')?.addEventListener('click', () => app.skip(t));
       $('#reset')?.addEventListener('click', () => renew(blank)); $('#other')?.addEventListener('click', other); links();
       runner.boot()?.catch?.(() => {}); idle(); for (const c of crew) c.wake(); if (wide.matches) ed.focus();
     },
