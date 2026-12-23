@@ -24,3 +24,12 @@ export async function offer({ store, sync, toast, sheet, go }) {
   yes.textContent = 'Увімкнути нагадування'; yes.onclick = async () => { yes.disabled = true; try { await sync.enablePush(); document.getElementById('look').close(); toast('Шарпик нагадає завтра о 17:00.'); } catch (e) { yes.disabled = false; toast(e.message); } };
   sheet('Нагадати завтра?', `${show}<p>О 17:00, а якщо серія в небезпеці, ще раз о 21:00. Зробиш задачу раніше, і Шарпик мовчатиме.</p>`, row);
 }
+
+/** Дні, які варто відсвяткувати. Кожен сьомий день ще й дає котяче життя, якщо їх менше двох. */
+export const party = (n, lives) => n && (n % 7 === 0 && n <= 28 || [50, 100, 150, 200, 365].includes(n)) ? { life: n % 7 === 0 && lives > 0 } : null;
+/** Святкування: один екран після наклейки, без власної черги. true, якщо показали. */
+export function cheer({ store, sheet }) {
+  const d = solvedDays(store.items), today = dayOf(), s = stateOf(d, today), p = d.has(today) && party(s.n, s.lives), set = store.get('settings') || {}; if (!p || set.cheered === today) return false;
+  store.set('settings', { ...set, cheered: today }); const b = Object.assign(document.createElement('button'), { className: 'btn go', textContent: 'Далі', onclick() { document.getElementById('look').close(); } });
+  const weeks = s.n / 7; sheet(s.n % 7 === 0 && weeks <= 4 ? ['', 'Цілий тиждень', 'Два тижні', 'Три тижні', 'Чотири тижні'][weeks] : `${s.n} днів поспіль`, `<div class="ask">${fieldView(field(new Date(), s))}</div><p>${p.life ? 'Шарпик віддає тобі одне зі своїх життів. Пропустиш день, і воно врятує серію.' : 'Шарпик пишається й розповідає про це всім котам у дворі.'}</p>`, b); return true;
+}

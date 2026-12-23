@@ -122,7 +122,7 @@ export function createBoard(app) {
   function note(t) { clearTimeout(hush); $('#about').textContent = t || (won ? 'Перетягни її на дошку.' : tool === 'e' ? 'Ще раз на гумку, щоб покласти.' : tool !== null ? 'Ще раз на маркер, щоб покласти.' : !now.id ? 'Усі задачі зроблено' : now.done ? 'На сьогодні готово' : (d => d[0].toUpperCase() + d.slice(1))(new Date().toLocaleDateString('uk', { weekday: 'long', day: 'numeric', month: 'long' }))); }
   function tell() { note('Спершу задача, потім наклейка.'); q.pat(); hush = setTimeout(note, 2200); }
   function serve() {
-    prize?.el.remove(); prize = null; const id = won || now.id; $('#prize').innerHTML = ''; if (!id) return;
+    prize?.el.remove(); prize = null; const id = won || now.id; $('#prize').innerHTML = id ? '' : '<img src="im/w-done.webp" alt="">'; if (!id) return;
     const s = prize = make(id); s.el.classList.add('prize'); s.el.setAttribute('aria-label', won ? 'Приклеїти наклейку' : 'Наклейка за сьогоднішню задачу'); board.append(s.el); $('#prize').innerHTML = s.el.innerHTML; seat();
     for (const i of s.el.querySelectorAll('img')) if (!i.complete) i.onload = seat;
   }
@@ -137,11 +137,12 @@ export function createBoard(app) {
   }
   function fill() {
     now = app.today(); const h = $('h1', sheet); h.textContent = won ? 'Твоя!' : 'День ' + now.n; fit(h); note();
-    $('#open').textContent = won ? 'Приклей за мене' : !now.id ? 'Відкрити пісочницю' : now.done ? 'Виконати ще одну' : 'Виконати задачу дня';
-    $('#run').innerHTML = `${paw()}<b>${now.streak ? days(now.streak) + ' поспіль' : 'Серія ще попереду'}</b>${now.lives ? `<span role="img" title="Котяче життя врятує серію, якщо пропустиш день" aria-label="У запасі котячих життів: ${now.lives}">+${now.lives} життя</span>` : ''}<a href="#/tasks">${now.total} з ${now.all}</a>`;
-    $('#week').innerHTML = now.week.map((d, i) => `<li class="${d.id ? 'on' : i === 6 ? 'now' : 'off'}" aria-label="${esc(d.label)}, ${d.id ? 'розв\'язано' : i === 6 ? 'ще ні' : d.saved ? 'врятовано котячим життям' : 'пропущено'}"><i>${d.id ? sticker(app.task(d.id))[1] : d.saved ? paw() : ''}</i>${d.n}</li>`).join('');
+    $('#open').textContent = won ? 'Приклей за мене' : !now.id ? 'Розв\'язати стару ще раз' : now.done ? 'Виконати ще одну' : 'Виконати задачу дня';
+    $('#serie').innerHTML = `${paw()}<b>${now.streak ? days(now.streak) + ' поспіль' : 'Серія ще попереду'}</b>${now.lives ? `<span role="img" title="Котяче життя врятує серію, якщо пропустиш день" aria-label="У запасі котячих життів: ${now.lives}">+${now.lives} життя</span>` : ''}<a href="#/tasks">${now.total} з ${now.all}</a>`;
+    $('#week').innerHTML = now.week.map((d, i) => `<li class="${d.id ? 'on' : i === 6 ? 'now' : 'off'}" aria-label="${esc(d.label)}, ${d.id ? 'розв\'язано' : i === 6 ? 'ще ні' : d.saved ? 'врятовано котячим життям' : 'пропущено'}">${d.id ? `<button data-id="${d.id}" tabindex="-1" aria-hidden="true">${sticker(app.task(d.id))[1]}</button>` : `<i>${d.saved ? paw() : ''}</i>`}${d.n}</li>`).join('');
   }
-  $('#open').onclick = () => won ? stick() : app.open(now.id);
+  $('#week').onclick = e => { const c = e.target.closest('[data-id]'); if (c) app.look(c.dataset.id); };
+  $('#open').onclick = () => won ? stick() : app.open(now.id || now.old);
   const again = () => { if (home.hidden || !now) return; lay(); if (seen.side !== side()) { seen.side = side(); seen.ink = app.get(key('ink')) ?? FIRST; ink.load(seen.ink); } seat(); }; new ResizeObserver(again).observe(board); new ResizeObserver(again).observe(sheet);
 
   return {

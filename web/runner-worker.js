@@ -17,7 +17,7 @@ function read(what) {
 }
 
 const ready = (async () => {
-  const { getAssemblyExports, getConfig, runMain, setModuleImports } = await dotnet.withConfig({ debugLevel: -1 }).create(); // -1: номери рядків, коли програма падає
+  const { getAssemblyExports, getConfig, runMain, setModuleImports } = await dotnet.withConfig({ debugLevel: -1 }).withModuleConfig({ onDownloadResourceProgress: (n, all) => postMessage({ type: 'part', part: all ? n / all : 0 }) }).create(); // -1: номери рядків, коли програма падає
   setModuleImports('trener', { write: text => postMessage({ type: 'out', text }), read });
   await runMain();
   const api = (await getAssemblyExports(getConfig().mainAssemblyName)).Program;

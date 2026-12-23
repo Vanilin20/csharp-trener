@@ -11,7 +11,7 @@ export const plural = (n, a, b, c) => { const d = n % 10, h = n % 100; return d 
 export const days = n => `${n} ${plural(n, 'день', 'дні', 'днів')}`;
 /** Дата словами; рік лише тоді, коли він не цей. */
 export const when = at => { const d = new Date(at), old = d.getFullYear() !== new Date().getFullYear(); return d.toLocaleDateString('uk', { day: 'numeric', month: 'long' }).replace(' ', '\u00a0') + (old ? ' ' + d.getFullYear() : ''); };
-export const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${{ back: '<path d="M15 5l-7 7 7 7"/>', play: '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', down: '<path d="M6 9l6 6 6-6"/>' }[n]}</svg>`;
+export const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${{ back: '<path d="M15 5l-7 7 7 7"/>', play: '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', down: '<path d="M6 9l6 6 6-6"/>', undo: '<path d="M5 5v5h5M5.500 10a7.500 7.500 0 1 1-1 5"/>' }[n]}</svg>`;
 export const head = (title, extra = '') => `<header class="top"><button class="ic" data-back aria-label="Назад">${icon('back')}</button><h1>${title}</h1>${extra}</header>`;
 /** Розмір заголовка від найдовшого слова й від довжини всього напису. */
 export const fit = e => e.style.setProperty('--n', Math.max(6, Math.ceil(e.textContent.length / 2.7), ...e.textContent.split(/\s|(?<=-)/).map(w => w.length)));
@@ -42,9 +42,9 @@ export const syntaxHtml = pages => pages.map(p => `<section><h2>${esc(p.title)}<
 const BODY = { stand: { top: 0, chin: .6, cx: .53, splay: 1.4 }, face: { top: 0, chin: 1, cx: .5, depth: .13, splay: .6 } };
 for (const n of ['black', 'siam', 'grey', 'calico']) BODY['crew-' + n] = BODY.face;
 export const cats = [];
-export function cat(canvas, name, { who = 'Шарпик', ...o } = {}) {
+export function cat(canvas, name, { who = 'Шарпик', tab = 0, ...o } = {}) {
   const src = `im/${name}.webp`; let q;
   try { q = new Squish(canvas, { pad: .16, max: 9999, ...o }); } catch { const i = Object.assign(new Image(), { src, alt: who, className: 'still' }); canvas.replaceWith(i); return { c: i, pat() {}, wake() {}, solid: () => true, at: () => [0, 0] }; } // без WebGL кіт просто сидить
   const i = new Image(); i.onload = () => q.set(i, { fit: 'stand', body: BODY[name] }); i.src = src;
-  canvas.tabIndex = 0; canvas.setAttribute('role', 'button'); canvas.setAttribute('aria-label', who + '. Натисни, щоб пожмякати'); cats.push(q); return q;
+  canvas.tabIndex = tab; canvas.setAttribute('role', 'button'); canvas.setAttribute('aria-label', who + '. Натисни, щоб пожмякати'); cats.push(q); return q;
 }

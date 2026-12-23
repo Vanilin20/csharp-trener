@@ -1,4 +1,5 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { what } from '../web/offer.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { what, party } from '../web/offer.js';
 const x = o => what({ solved: 1, streak: 1, push: true, android: true, ...o });
 test('спершу нагадування, віджет лише коли серія вже тримається', () => { assert.equal(x({ solved: 0, streak: 0 }), ''); assert.equal(x({}), 'push'); assert.equal(x({ push: false }), ''); assert.equal(x({ push: false, streak: 3, solved: 3 }), 'wid'); });
 test('двічі не питаємо, на комп\'ютері віджет не пропонуємо', () => { assert.equal(x({ asked: { push: 'день' }, streak: 5 }), 'wid'); assert.equal(x({ asked: { push: 'день', wid: 'день' }, streak: 5 }), ''); assert.equal(x({ push: false, streak: 5, android: false }), ''); });
+test('святкуємо тижні й круглі дні, а не щодня', () => { assert.deepEqual([1, 6, 7, 8, 14, 28, 35, 50, 100].map(n => !!party(n, 1)), [false, false, true, false, true, true, false, true, true]); assert.equal(party(7, 1).life, true); assert.equal(party(50, 2).life, false); assert.equal(party(0, 0), null); });

@@ -49,7 +49,7 @@ export function createSettings({ store, sync, toast, sheet, home, start, pickSta
   function show() {
     const s = settings(), from = start(), y = scrollY, android = /Android/.test(navigator.userAgent);
     $('#set').innerHTML = head('Налаштування') + `<div class="paper" id="set-body">
-    <section class="from"><h2>Щоденні задачі</h2><p>Ідуть по черзі з блоку «${esc(from.block)}», від задачі ${from.n} з ${from.of}.</p><div class="row2"><button class="btn alt" id="from">Обрати, звідки йти</button></div></section>
+    <section><h2>Щоденні задачі</h2><p>Ідуть по черзі з блоку «${esc(from.block)}», від задачі ${from.n} з ${from.of}.</p><div class="row2"><button class="btn alt" id="from">Обрати, звідки йти</button></div></section>
     ${hasServer ? `<section class="rem"><h2>Нагадування</h2><p>Приходять, доки за день немає жодної задачі. Якщо тебе довго нема, Шарпик нагадує раз на день, а після тижня замовкає сам.</p>
       <div class="times">${s.times.map((t, i) => `<select data-t="${i}" aria-label="Нагадування ${i + 1}"><option value="">немає</option>${SLOTS.map(x => `<option${x === t ? ' selected' : ''}>${x}</option>`).join('')}</select>`).join('')}</div>
       <div class="row2" id="push"></div><button class="note" id="note" aria-label="Показати інше нагадування"></button><p class="under">Колір і настрій залежать від години й серії. Торкнись, щоб побачити інші.</p></section>

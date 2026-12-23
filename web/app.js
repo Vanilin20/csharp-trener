@@ -3,7 +3,7 @@ import { Sync } from './sync.js';
 import { $, $$, esc, head, icon, plural, when, color, syntaxHtml, cats } from './ui.js';
 import { sticker } from './stickers.js';
 import { createBoard } from './board.js';
-import { offer } from './offer.js';
+import { offer, cheer } from './offer.js';
 import { wheel } from './wheel.js';
 import { createTask } from './task.js';
 import { applyTheme } from './themes.js';
@@ -120,8 +120,9 @@ store.on((keys, local) => {
   if (!local && ['home', 'tasks', 'codes', 'block'].includes(document.body.dataset.at) && !box.open && !$('#board .up, .drawing')) route(true);
 });
 addEventListener('hashchange', route);
-document.addEventListener('visibilitychange', () => { if (document.hidden) sync.now(); else { sync.now(); if (dayOf() !== route.day) { route.day = dayOf(); last = null; if (document.body.dataset.at === 'home') route(); } } });
-addEventListener('online', () => sync.now()); setInterval(() => { if (!document.hidden) sync.now(); }, 60000);
+const newDay = () => { if (dayOf() === route.day) return; route.day = dayOf(); last = null; if (document.body.dataset.at === 'home' && !box.open && !$('.drawing')) route(); };
+document.addEventListener('visibilitychange', () => { sync.now(); if (!document.hidden) newDay(); });
+addEventListener('online', () => sync.now()); setInterval(() => { if (!document.hidden) { sync.now(); newDay(); } }, 60000);
 
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
@@ -142,11 +143,12 @@ try {
     const old = JSON.parse(localStorage.getItem('nakleiky')); if (old) { for (const s of ['w', 'p']) { const mine = Object.fromEntries(Object.entries(old[s] || {}).filter(([id, p]) => tasks[id] && Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))); if (Object.keys(mine).length && !store.get('board:' + s)) store.set('board:' + s, mine); } if (!store.stuck) localStorage.removeItem('nakleiky'); }
   } catch { }
   board = createBoard({
-    task: id => tasks[id], look, sheet, toast, get: k => store.get(k), set: (k, v) => store.set(k, v), stuck: () => setTimeout(() => { if (document.body.dataset.at === 'home' && !box.open) offer({ store, sync, toast, sheet, go }); }, 900),
+    task: id => tasks[id], look, sheet, toast, get: k => store.get(k), set: (k, v) => store.set(k, v), stuck: () => setTimeout(() => { if (document.body.dataset.at === 'home' && !box.open) cheer({ store, sheet }) || offer({ store, sync, toast, sheet, go }); }, 900),
     solved: () => Object.entries(sols()).sort((a, b) => a[1].at(-1).at - b[1].at(-1).at).map(([id]) => id),
     today() {
       const by = sols(), today = dayOf(), d = solvedDays(store.items), run = serie(d, today), all = Object.values(by).flat().sort((a, b) => a.at - b.at);
-      return { id: nextId(), done: d.has(today), n: d.size + (d.has(today) ? 0 : 1), streak: run.n, lives: run.lives, total: Object.keys(by).length, all: order.length,
+      const old = Object.entries(by).filter(([, v]) => v.at(-1).day !== today).sort((a, b) => a[1].at(-1).at - b[1].at(-1).at)[0]?.[0]; // найдавніша розв'язана: коли нових уже немає
+      return { id: nextId(), old, done: d.has(today), n: d.size + (d.has(today) ? 0 : 1), streak: run.n, lives: run.lives, total: Object.keys(by).length, all: order.length,
         week: Array.from({ length: 7 }, (_, i) => { const day = shiftDay(today, i - 6); return { id: all.findLast(s => s.day === day)?.task, saved: run.saved.includes(day), n: +day.slice(8), label: when(day + 'T12:00') }; }) };
     },
     open: id => go(id ? '#/t/' + id : '#/sandbox'),

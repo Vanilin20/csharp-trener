@@ -6,11 +6,12 @@ const setState = s => { status.state = s; subs.forEach(f => f(s)); }, NOT = 'К�
 
 export function boot() {
   if (worker) return readyP;
-  setState('loading');
+  status.part = 0; setState('loading');
   worker = new Worker('./runner-worker.js', { type: 'module' });
   readyP = new Promise((ok, no) => {
     worker.onmessage = ({ data }) => {
       if (data.type === 'ready') { reader = data.reader; setState('ready'); ok(); }
+      else if (data.type === 'part') { status.part = data.part; if (status.state === 'loading') setState('loading'); }
       else if (data.type === 'out') ui?.write(data.text);
       else if (data.type === 'ask') ui?.ask(data);
       else if (data.type === 'broken') { kill(NOT, false); setState('broken'); no(new Error(data.error)); }
@@ -46,10 +47,12 @@ export async function live(request, screen) {
 export const answer = (id, line) => navigator.serviceWorker?.controller?.postMessage({ read: id, line });
 /** Зупинити програму може лише новий компілятор: старий зайнятий нею. */
 export const stop = () => { ui = null; kill('stopped'); };
+let used = 0, calm = 0;
 const KIND = { check: 'Check', complete: 'Complete', info: 'Info', sign: 'Sign', find: 'Find', format: 'Format' };
 /** Підкреслення й підказки під час набору. Старі запити, яких компілятор ще не почав, відкидаються: потрібен лише останній. */
 export async function ask(kind, request) {
   if (status.state !== 'ready') { if (kind !== 'check') return null; try { await boot(); } catch { return null; } }
+  used++; clearTimeout(calm); if (used > 400) calm = setTimeout(() => { if (!ui && !waiting.size) { used = 0; kill(''); } }, 20000); // пам'ять компілятора росте з кожною перевіркою
   if (ui) return null; // компілятор зайнятий програмою, що працює
   const mine = last[kind] = { before: last[kind]?.busy }; mine.busy = (async () => { await mine.before; if (last[kind] !== mine || !worker) return null; return send(KIND[kind], request, true); })();
   return mine.busy;

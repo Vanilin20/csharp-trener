@@ -22,7 +22,7 @@ it('дописане під час перевірки не зникає', async 
   await t.code(slow + '// ще думка'); await t.until(`Object.keys(T.store.items).some(k=>k.startsWith('sol:'))`); await t.go('#/'); await t.go('#/t/hello'); assert.ok((await t.text).endsWith('// ще думка'));
 });
 it('«Повернути» працює і після виходу із задачі', async dev => {
-  const t = await (await dev()).tab('#/t/hello'); await t.code('// мій код'); await save(t); await t.click('#reset'); assert.notEqual(await t.text, '// мій код'); await t.go('#/tasks'); await t.click('#toast button'); await t.go('#/t/hello'); assert.match(await t.text, /\/\/ мій код/);
+  const t = await (await dev()).tab('#/t/hello'); await t.code('// мій код'); await save(t); await t.click('#anew'); assert.notEqual(await t.text, '// мій код'); await t.go('#/tasks'); await t.click('#toast button'); await t.go('#/t/hello'); assert.match(await t.text, /\/\/ мій код/);
 });
 it('вихід під час нескінченної програми не заморожує інші задачі', async dev => {
   const t = await (await dev()).tab('#/sandbox'); await t.ready(); await t.code(main('while (true) { }')); await t.click('#run'); await B.wait(500); await t.go('#/'); await t.go('#/t/hello'); await t.idle(); await t.ready(); await t.code(SOL.hello); await t.click('#check'); await t.until(`Object.keys(T.store.items).some(k=>k.startsWith('sol:'))`, 40000);
