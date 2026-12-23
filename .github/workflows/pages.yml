@@ -1,12 +1,11 @@
 # Після кожного push: перевіряє рушій, усі задачі, апку в Chrome і віджет, збирає й викладає на GitHub Pages. Щось не так, і на сайті лишається попередня версія.
 name: pages
 on: { push: { branches: [main] }, workflow_dispatch: {} }
-permissions: { contents: read, pages: write, id-token: write }
+permissions: { contents: read }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   build:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     env: { UseArtifactsOutput: "true", ArtifactsPath: "${{ github.workspace }}/artifacts", DOTNET_CLI_TELEMETRY_OPTOUT: "1" }
     steps:
       - uses: actions/checkout@v4
@@ -28,5 +27,12 @@ jobs:
           java -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp /tmp/w io.github.vanilin20.trener.Check /tmp/w/look.txt /tmp/w/check.txt
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
+  # Окремо від збірки: щойно завантажений архів GitHub показує не одразу. Впало лише тут, досить «Re-run failed jobs».
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
       - id: d
         uses: actions/deploy-pages@v4
