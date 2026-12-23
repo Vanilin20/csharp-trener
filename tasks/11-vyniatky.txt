@@ -1,5 +1,53 @@
 # Винятки і null
 
+== Згадати старе
+
+### z-lavka | Shop Counter
+need: ref, out
+Напиши `static class Shop` з методом `bool TryBuy(ref int gold, int price, out string message)`. Якщо золота вистачає, метод забирає ціну з `gold`, у `message` кладе `Куплено за N` і повертає `true`. Інакше золота не чіпає, у `message` кладе `Бракує N` і повертає `false`.
+Згадай `ref` і `out`.
+--- main
+int gold = 50;
+Console.WriteLine(Shop.TryBuy(ref gold, 30, out string m) + " " + m + " " + gold);
+Console.WriteLine(Shop.TryBuy(ref gold, 25, out m) + " " + m + " " + gold);
+--- out
+True Куплено за 30 20
+False Бракує 5 20
+--- start
+static class Shop
+{
+
+}
+--- hint
+public static bool TryBuy(ref int gold, int price, out string message)
+{
+    if (вистачає)
+    {
+        забрати, написати, return true
+    }
+    написати, скільки бракує; return false
+}
+--- sol
+static class Shop
+{
+    public static bool TryBuy(ref int gold, int price, out string message)
+    {
+        if (gold >= price)
+        {
+            gold -= price;
+            message = $"Куплено за {price}";
+            return true;
+        }
+        message = $"Бракує {price - gold}";
+        return false;
+    }
+}
+--- tests
+int g = 10; Console.WriteLine(Shop.TryBuy(ref g, 10, out var m) + " " + m + " " + g); Console.WriteLine(Shop.TryBuy(ref g, 1, out m) + " " + m);
+--- wrong
+- gold >= price
++ gold > price
+
 == try і catch
 
 ### bezpechne-dilennia | Safe Division
@@ -85,7 +133,7 @@ finally
 
 ### sproby | Sum Despite Errors
 need: try, foreach
-Зчитай рядок зі словами через пробіл. Додай ті, що є цілими числами, а решту порахуй. Кожне слово перетворюй через `int.Parse` у власному `try`, щоб одна помилка не зупинила решту. Завелике число (`OverflowException`) теж рахуй як помилку.
+Зчитай рядок зі словами через пробіл. Додай ті, що є цілими числами, а решту порахуй. Виведи `Сума: N, помилок: M`. Кожне слово перетворюй через `int.Parse` у власному `try`, щоб одна помилка не зупинила решту. Завелике число (`OverflowException`) теж рахуй як помилку.
 --- in
 5 кіт 7 99999999999 1
 --- out
@@ -116,7 +164,7 @@ Console.WriteLine($"Сума: {sum}, помилок: {bad}");
 
 ### perevirka | Strict Validation
 need: throw
-Клас `Account` з конструктором без параметрів і властивістю `Gold` (спочатку 0). `Deposit(int n)` кидає `ArgumentException`, якщо `n` не більше за 0. `Withdraw(int n)` кидає `InvalidOperationException`, якщо золота мало. Після помилки `Gold` не змінюється.
+Клас `Account` з конструктором без параметрів і властивістю `Gold` (спочатку 0). `Deposit(int n)` і `Withdraw(int n)` кидають `ArgumentException`, якщо `n` не більше за 0. `Withdraw` кидає ще й `InvalidOperationException`, якщо золота мало. Після помилки `Gold` не змінюється.
 --- main
 var a = new Account();
 a.Deposit(50);
@@ -147,6 +195,7 @@ class Account
     }
     public void Withdraw(int n)
     {
+        if (n не додатне) ...
         if (мало) throw new InvalidOperationException("...");
         відняти
     }
@@ -164,12 +213,17 @@ class Account
 
     public void Withdraw(int n)
     {
+        if (n <= 0) throw new ArgumentException("Сума має бути більшою за 0", nameof(n));
         if (n > Gold) throw new InvalidOperationException("Мало золота");
         Gold -= n;
     }
 }
 --- tests
 var a = new Account(); try { a.Deposit(0); Console.WriteLine("пропустив 0"); } catch (ArgumentException) { Console.WriteLine("0 не можна"); } a.Deposit(5); a.Withdraw(5); Console.WriteLine(a.Gold);
+===
+var a = new Account(); a.Deposit(10); try { a.Withdraw(-5); } catch (ArgumentException) { Console.WriteLine("від'ємне не забрати"); } Console.WriteLine(a.Gold);
+--- wrong
+- if (n <= 0) throw new ArgumentException("Сума має бути більшою за 0", nameof(n));
 
 ### vlasnyi-vyniatok | Custom Exception
 need: throw
@@ -321,7 +375,7 @@ Console.WriteLine(Search.FirstNegative(new int[0]) == null); Console.WriteLine(S
 ### formula | Formula Evaluator
 tag: олімп
 Зчитай вираз із цілих невід'ємних чисел, `+ - * /` і дужок, без пробілів. Множення і ділення сильніші за додавання; ділення цілочисельне. Виведи результат.
-Якщо вираз записано неправильно, виведи `Помилка у виразі`, а якщо ділять на нуль, `Ділення на нуль`.
+Якщо вираз записано неправильно, виведи `Помилка у виразі`, а якщо ділять на нуль, `Ділення на нуль`. Дві помилки одразу не трапляться, а всі числа вміщуються в `int`.
 Підказка лише одна: сума складається з добутків, добуток з множників, а множник це число або сума в дужках.
 --- in
 2+3*(4-1)

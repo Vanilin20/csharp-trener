@@ -262,6 +262,7 @@ namespace Support
         public static string Output => System.Console.__Output;
         public static void Live(System.Action<string> write, System.Func<int, string> read) => System.Console.__Live(write, read);
         public static void Flush() => System.Console.__Flush(true);
+        public static bool Late => watch.ElapsedMilliseconds > limitMs;
         public static void Exit(int code) { System.Environment.ExitCode = code; over = true; throw new ExitException(); }
         public static void Tick()
         {

@@ -1,5 +1,62 @@
 # Делегати, лямбди, події
 
+== Згадати старе
+
+### z-nastrii | Cat Mood
+need: enum, switch
+Оголоси `enum Mood { Sleepy, Hungry, Playful, Calm }` і `static class Cat` з двома методами.
+- `Mood Feel(int hour, bool fed)`: з 0 до 6 години кіт завжди `Sleepy`; голодний удень `Hungry`; ситий з 18 до 22 `Playful`; інакше `Calm`. Межі входять
+- `string Say(Mood m)`: `хррр`, `мяу!`, `тигидик`, `мур`
+--- main
+Console.WriteLine(Cat.Feel(3, false) + " " + Cat.Feel(12, false) + " " + Cat.Feel(20, true) + " " + Cat.Feel(12, true));
+Console.WriteLine(Cat.Say(Mood.Sleepy) + " " + Cat.Say(Mood.Hungry) + " " + Cat.Say(Mood.Playful) + " " + Cat.Say(Mood.Calm));
+--- out
+Sleepy Hungry Playful Calm
+хррр мяу! тигидик мур
+--- start
+enum Mood { Sleepy, Hungry, Playful, Calm }
+
+static class Cat
+{
+
+}
+--- hint
+public static Mood Feel(int hour, bool fed)
+{
+    перевірити по черзі: ніч, голод, вечір   // порядок важливий
+}
+public static string Say(Mood m) => m switch
+{
+    Mood.Sleepy => ...,
+    ...
+};
+--- sol
+enum Mood { Sleepy, Hungry, Playful, Calm }
+
+static class Cat
+{
+    public static Mood Feel(int hour, bool fed)
+    {
+        if (hour <= 6) return Mood.Sleepy;
+        if (!fed) return Mood.Hungry;
+        if (hour >= 18 && hour <= 22) return Mood.Playful;
+        return Mood.Calm;
+    }
+
+    public static string Say(Mood m) => m switch
+    {
+        Mood.Sleepy => "хррр",
+        Mood.Hungry => "мяу!",
+        Mood.Playful => "тигидик",
+        _ => "мур",
+    };
+}
+--- tests
+foreach (int h in new[] { 0, 6, 7, 17, 18, 22, 23 }) Console.Write(Cat.Feel(h, true) + "/" + Cat.Feel(h, false) + " ");
+--- wrong
+- hour <= 22
++ hour < 22
+
 == Action і Func
 
 ### dii | Repeat an Action
@@ -111,7 +168,7 @@ Console.WriteLine(ops[p[1]](int.Parse(p[0]), int.Parse(p[2])));
 
 ### sort-liambda | Sort My Way
 need: лямбда, Sort
-Зчитай слова одним рядком. Посортуй список через `Sort` з лямбдою: спершу коротші, а однакові за довжиною за абеткою. Виведи через пробіл.
+Зчитай слова одним рядком. Посортуй список через `Sort` з лямбдою: спершу коротші, а однакові за довжиною за українською абеткою. Виведи через пробіл.
 --- in
 оса жук мураха їж бджола
 --- out
@@ -120,10 +177,14 @@ need: лямбда, Sort
 var слова = new List<string>(...);
 слова.Sort((a, b) =>
     довжини різні ? порівняти довжини : порівняти самі слова);
-// порівняти числа: x.CompareTo(y), рядки: string.CompareOrdinal(a, b)
+// порівняти числа: x.CompareTo(y), рядки за абеткою: abc.Compare(a, b), де
+// var abc = StringComparer.Create(new CultureInfo("uk-UA"), false);
 --- sol
+using System.Globalization;
+
+var abc = StringComparer.Create(new CultureInfo("uk-UA"), false);
 var words = new List<string>(Console.ReadLine().Split(' '));
-words.Sort((a, b) => a.Length != b.Length ? a.Length.CompareTo(b.Length) : string.CompareOrdinal(a, b));
+words.Sort((a, b) => a.Length != b.Length ? a.Length.CompareTo(b.Length) : abc.Compare(a, b));
 Console.WriteLine(string.Join(" ", words));
 --- tests
 в б а
@@ -131,6 +192,13 @@ Console.WriteLine(string.Join(" ", words));
 ккк кк к
 ===
 один
+===
+яма їжа ґава гра ікс єті жук
+===
+Їжак їжак
+--- wrong
+- abc.Compare(a, b)
++ string.CompareOrdinal(a, b)
 
 ### zamykannia | Counter without a Class
 need: Func, лямбда
@@ -152,8 +220,8 @@ static class Counter
 {
     public static Func<int> Create(int step)
     {
-        int value = 0;
-        return () => збільшити value і повернути його;
+        змінна, яку лямбда пам'ятатиме
+        return () => ...;
     }
 }
 --- sol
@@ -170,8 +238,8 @@ var c = Counter.Create(-2); c(); c(); Console.WriteLine(c());
 
 ### konveier | Bonus Chain
 need: Func, лямбда
-Клас `Damage`: `Add(Func<int, int> mod)` додає модифікатор урону, `Calculate(int baseDamage)` проганяє число через усі модифікатори по черзі.
-У програмі зчитай базовий урон і додай лямбдами два модифікатори: спершу плюс 5, потім подвоєння. Виведи результат.
+Клас `Damage`: `Add(Func<int, int> mod)` додає модифікатор шкоди, `Calculate(int baseDamage)` проганяє число через усі модифікатори по черзі.
+У програмі зчитай базову шкоду і додай лямбдами два модифікатори: спершу плюс 5, потім подвоєння. Виведи результат.
 --- in
 10
 --- out

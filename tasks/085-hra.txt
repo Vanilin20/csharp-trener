@@ -1,0 +1,444 @@
+# Перша гра в Unity
+
+== Скрипт і рух
+
+### g-start | First Script
+unity
+need: Start, Log
+Скрипт `Hello` один раз, у методі `Start`, пише в консоль Unity `Гра почалася` через `Debug.Log` і ставить свій об'єкт у точку (0, 1, 0).
+Частину `: MonoBehaviour` поки сприймай так: «це скрипт для Unity». Чому саме так пишуть, буде в наступних блоках.
+--- main
+var g = Sim.Make("Герой", 5, 5, 5);
+g.AddComponent<Hello>();
+Sim.Step(3);
+Console.WriteLine(g.transform.position);
+--- out
+Гра почалася
+(0.00, 1.00, 0.00)
+--- start
+using UnityEngine;
+
+public class Hello : MonoBehaviour
+{
+
+}
+--- hint
+void Start()
+{
+    написати в консоль
+    transform.position = нова точка;     // new Vector3(x, y, z)
+}
+--- sol
+using UnityEngine;
+
+public class Hello : MonoBehaviour
+{
+    void Start()
+    {
+        Debug.Log("Гра почалася");
+        transform.position = new Vector3(0, 1, 0);
+    }
+}
+--- tests
+Sim.Make("а").AddComponent<Hello>(); Sim.Make("б").AddComponent<Hello>(); Sim.Step(10);
+--- wrong
+- void Start()
++ void Start() { } void Update()
+
+### g-rocket | Rocket Launch
+unity
+need: Update, deltaTime
+Скрипт `Rocket` підіймає об'єкт угору (вісь Y) на `speed` = 4 одиниці за секунду. На висоті `height` = 10 ракета зупиняється й вище не лізе. Обидва поля публічні.
+`Update` спрацьовує щокадру, а `Time.deltaTime` каже, скільки секунд тривав кадр.
+--- main
+var g = Sim.Make("Ракета", 2, 0, 0);
+g.AddComponent<Rocket>();
+Sim.Seconds(1);
+Console.WriteLine(g.transform.position);
+Sim.Seconds(5);
+Console.WriteLine(g.transform.position);
+--- out
+(2.00, 4.00, 0.00)
+(2.00, 10.00, 0.00)
+--- start
+using UnityEngine;
+
+public class Rocket : MonoBehaviour
+{
+
+}
+--- hint
+поля speed і height
+
+void Update()
+{
+    Vector3 p = transform.position;
+    p.y = вище на швидкість, помножену на час кадру, але не більше height   // Mathf.Min
+    transform.position = p;
+}
+--- sol
+using UnityEngine;
+
+public class Rocket : MonoBehaviour
+{
+    public float speed = 4f;
+    public float height = 10f;
+
+    void Update()
+    {
+        Vector3 p = transform.position;
+        p.y = Mathf.Min(height, p.y + speed * Time.deltaTime);
+        transform.position = p;
+    }
+}
+--- tests
+var g = Sim.Make("а"); var r = g.AddComponent<Rocket>(); r.speed = 3; r.height = 1; Sim.Step(1, 0.02f); Console.WriteLine(g.transform.position); Sim.Seconds(2, 0.02f); Console.WriteLine(g.transform.position);
+--- wrong
+- Mathf.Min(height, p.y + speed * Time.deltaTime)
++ p.y + speed * Time.deltaTime
+
+== Клавіші й камера
+
+### g-basket | Basket
+unity
+need: GetAxisRaw, Clamp
+Скрипт `Basket` рухає кошик ліворуч і праворуч зі швидкістю `speed` = 5. Напрям бери з `Input.GetAxisRaw("Horizontal")`: це -1, 0 або 1 залежно від стрілок чи клавіш A і D.
+Лівіше за -4 і правіше за 4 кошик не виходить: допоможе `Mathf.Clamp(число, найменше, найбільше)`.
+--- main
+var g = Sim.Make("Кошик");
+g.AddComponent<Basket>();
+Sim.Hold(KeyCode.RightArrow);
+Sim.Seconds(0.5f);
+Console.WriteLine(g.transform.position);
+Sim.Seconds(3);
+Console.WriteLine(g.transform.position);
+Sim.Release(KeyCode.RightArrow);
+Sim.Hold(KeyCode.A);
+Sim.Seconds(1);
+Console.WriteLine(g.transform.position);
+--- out
+(2.50, 0.00, 0.00)
+(4.00, 0.00, 0.00)
+(-1.00, 0.00, 0.00)
+--- start
+using UnityEngine;
+
+public class Basket : MonoBehaviour
+{
+
+}
+--- hint
+void Update()
+{
+    float dir = куди тиснуть;
+    Vector3 p = transform.position;
+    p.x = Mathf.Clamp(нове місце, ліва межа, права межа);
+    transform.position = p;
+}
+--- sol
+using UnityEngine;
+
+public class Basket : MonoBehaviour
+{
+    public float speed = 5f;
+
+    void Update()
+    {
+        float dir = Input.GetAxisRaw("Horizontal");
+        Vector3 p = transform.position;
+        p.x = Mathf.Clamp(p.x + dir * speed * Time.deltaTime, -4f, 4f);
+        transform.position = p;
+    }
+}
+--- tests
+var g = Sim.Make("а", 0, -3, 1); g.AddComponent<Basket>(); Sim.Seconds(1); Console.WriteLine(g.transform.position); Sim.Hold(KeyCode.LeftArrow); Sim.Seconds(9); Console.WriteLine(g.transform.position);
+--- wrong
+- , -4f, 4f)
++ , -99f, 4f)
+
+### g-camera | Camera Follow
+unity
+need: LateUpdate
+Скрипт `CameraFollow` з публічними `Transform target` і `Vector3 offset` = (0, 5, -8) щокадру ставить камеру рівно в `target.position + offset`. Без цілі нічого не робить.
+Роби це в `LateUpdate`: він спрацьовує після всіх `Update`. Герой уже зробив крок, тож камера не відстає й не тремтить. `Runner` уже написано.
+--- main
+var cam = Sim.Make("Камера");
+var f = cam.AddComponent<CameraFollow>();
+Sim.Step();
+Console.WriteLine(cam.transform.position);
+var hero = Sim.Make("Герой");
+hero.AddComponent<Runner>();
+f.target = hero.transform;
+Sim.Seconds(1);
+Console.WriteLine(hero.transform.position);
+Console.WriteLine(cam.transform.position);
+--- out
+(0.00, 0.00, 0.00)
+(3.00, 0.00, 0.00)
+(3.00, 5.00, -8.00)
+--- start
+using UnityEngine;
+
+public class Runner : MonoBehaviour
+{
+    void Update() { transform.position += Vector3.right * 3f * Time.deltaTime; }
+}
+
+public class CameraFollow : MonoBehaviour
+{
+
+}
+--- hint
+поля target і offset
+
+void LateUpdate()
+{
+    if (цілі немає) return;
+    стати біля цілі
+}
+--- sol
+using UnityEngine;
+
+public class Runner : MonoBehaviour
+{
+    void Update() { transform.position += Vector3.right * 3f * Time.deltaTime; }
+}
+
+public class CameraFollow : MonoBehaviour
+{
+    public Transform target;
+    public Vector3 offset = new Vector3(0, 5, -8);
+
+    void LateUpdate()
+    {
+        if (target == null) return;
+        transform.position = target.position + offset;
+    }
+}
+--- tests
+var hero = Sim.Make("г", 1, 1, 1); var cam = Sim.Make("к"); var f = cam.AddComponent<CameraFollow>(); f.target = hero.transform; f.offset = new Vector3(0, 0, -2); Sim.Step(); Console.WriteLine(cam.transform.position); UnityEngine.Object.Destroy(hero); Sim.Step(3); Console.WriteLine(cam.transform.position);
+--- wrong
+- void LateUpdate()
++ void LateUpdate() { } void Update()
+
+== Випадковість
+
+### g-loot | Random Loot
+unity
+need: Random, Range
+Скрипт `Chest` має публічний масив `string[] loot` і метод `string Open()`, який повертає випадкову річ із масиву. Якщо скриня порожня, повертає `нічого`.
+`Random.Range(0, 5)` дає ціле число від 0 до 4: верхня межа не входить. Перевір, щоб випадала й остання річ.
+--- main
+var c = Sim.Make("Скриня").AddComponent<Chest>();
+c.loot = new[] { "меч", "лук", "зілля" };
+var seen = new HashSet<string>();
+for (int i = 0; i < 300; i++) seen.Add(c.Open());
+Console.WriteLine(string.Join(" ", c.loot.Where(seen.Contains)));
+c.loot = new string[0];
+Console.WriteLine(c.Open());
+--- out
+меч лук зілля
+нічого
+--- start
+using UnityEngine;
+
+public class Chest : MonoBehaviour
+{
+
+}
+--- hint
+public string Open()
+{
+    if (масив порожній) return "нічого";
+    int i = випадковий номер;      // від 0 до довжини масиву
+    return річ із цим номером;
+}
+--- sol
+using UnityEngine;
+
+public class Chest : MonoBehaviour
+{
+    public string[] loot;
+
+    public string Open()
+    {
+        if (loot.Length == 0) return "нічого";
+        return loot[Random.Range(0, loot.Length)];
+    }
+}
+--- tests
+var c = Sim.Make("с").AddComponent<Chest>(); c.loot = new[] { "ключ" }; Console.WriteLine(c.Open() + " " + c.Open());
+--- wrong
+- Random.Range(0, loot.Length)
++ Random.Range(0, loot.Length - 1)
+===
+- Random.Range(0, loot.Length)
++ Random.Range(0, 1)
+
+== Рахунок і рекорд
+
+### g-score | Score on Screen
+unity
+need: TMP_Text
+Скрипт `Score` має публічне поле `TMP_Text label` і метод `Add(int n)`. На старті напис показує `Очки: 0`, а після кожного `Add` нову суму.
+`TMP_Text` це напис на екрані, його слова лежать у властивості `text`. Він живе в `using TMPro;`.
+--- main
+var label = Sim.Make("Напис").AddComponent<TMPro.TextMeshProUGUI>();
+var s = Sim.Make("Рахунок").AddComponent<Score>();
+s.label = label;
+Sim.Step();
+Console.WriteLine(label.text);
+s.Add(5);
+s.Add(10);
+Console.WriteLine(label.text);
+--- out
+Очки: 0
+Очки: 15
+--- start
+using UnityEngine;
+using TMPro;
+
+public class Score : MonoBehaviour
+{
+
+}
+--- hint
+поле label і поле для очок
+
+void Start() { показати }
+public void Add(int n)
+{
+    додати
+    показати
+}
+void Show() { вписати новий рядок у напис }
+--- sol
+using UnityEngine;
+using TMPro;
+
+public class Score : MonoBehaviour
+{
+    public TMP_Text label;
+    int points;
+
+    void Start() { Show(); }
+
+    public void Add(int n)
+    {
+        points += n;
+        Show();
+    }
+
+    void Show() { label.text = "Очки: " + points; }
+}
+--- tests
+var l = Sim.Make("н").AddComponent<TMPro.TextMeshProUGUI>(); var s = Sim.Make("р").AddComponent<Score>(); s.label = l; Sim.Step(); s.Add(3); s.Add(-3); Console.WriteLine(l.text);
+--- wrong
+- void Start() { Show(); }
+
+### g-record | Best Score
+unity
+need: PlayerPrefs
+Гру закрили, а рекорд має лишитися. Скрипт `Record`:
+- метод `bool Submit(int score)` каже, чи `score` більший за рекорд; якщо так, зберігає його
+- властивість `Best` дає збережений рекорд, а поки його немає, 0
+
+Зберігай у `PlayerPrefs` під ключем `best`: `SetInt` записує, `GetInt("best", 0)` читає, а 0 це відповідь, коли запису немає.
+--- main
+var r = Sim.Make("Гра").AddComponent<Record>();
+Console.WriteLine($"{r.Best} {r.Submit(40)} {r.Submit(15)} {r.Best}");
+// гру запустили знову
+var again = Sim.Make("Гра 2").AddComponent<Record>();
+Console.WriteLine($"{again.Best} {again.Submit(40)} {again.Submit(41)}");
+--- out
+0 True False 40
+40 False True
+--- start
+using UnityEngine;
+
+public class Record : MonoBehaviour
+{
+
+}
+--- hint
+Best: щоразу читати збережене
+
+public bool Submit(int score)
+{
+    if (не більше за Best) return false;
+    зберегти
+    return true;
+}
+--- sol
+using UnityEngine;
+
+public class Record : MonoBehaviour
+{
+    public int Best => PlayerPrefs.GetInt("best", 0);
+
+    public bool Submit(int score)
+    {
+        if (score <= Best) return false;
+        PlayerPrefs.SetInt("best", score);
+        PlayerPrefs.Save();
+        return true;
+    }
+}
+--- tests
+var r = Sim.Make("а").AddComponent<Record>(); Console.WriteLine(r.Submit(0) + " " + r.Submit(7) + " " + PlayerPrefs.GetInt("best"));
+--- wrong
+- score <= Best
++ score < Best
+
+== Сцени
+
+### g-fall | Fall and Restart
+unity
+need: SceneManager
+Скрипт `Restart`: коли його об'єкт опиниться нижче за `bottom` = -5 (вісь Y), гра відкриває ту саму сцену спочатку.
+Відкриває сцену `SceneManager.LoadScene(назва)`, а назву теперішньої дає `SceneManager.GetActiveScene().name`. Потрібен `using UnityEngine.SceneManagement;`.
+--- main
+var g = Sim.Make("Герой");
+g.AddComponent<Restart>();
+g.AddComponent<Rigidbody>();
+Sim.Seconds(0.5f);
+Console.WriteLine("перезапусків: " + Sim.Loads);
+Sim.Seconds(3);
+Console.WriteLine("перезапусків: " + Sim.Loads);
+Console.WriteLine(g == null ? "старий герой зник" : "герой досі падає");
+--- out
+перезапусків: 0
+перезапусків: 1
+старий герой зник
+--- start
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public class Restart : MonoBehaviour
+{
+
+}
+--- hint
+void Update()
+{
+    if (ще не впав) return;
+    відкрити сцену, яка зараз відкрита
+}
+--- sol
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public class Restart : MonoBehaviour
+{
+    public float bottom = -5f;
+
+    void Update()
+    {
+        if (transform.position.y < bottom) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+}
+--- tests
+UnityEngine.SceneManagement.SceneManager.LoadScene("Печера"); Sim.Step(); var g = Sim.Make("г", 0, -4, 0); g.AddComponent<Restart>().bottom = -4.5f; Sim.Step(); Console.WriteLine(Sim.Loads); g.transform.position = new Vector3(0, -4.6f, 0); Sim.Step(); Console.WriteLine(Sim.Loads + " " + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+--- wrong
+- SceneManager.GetActiveScene().name
++ "SampleScene"

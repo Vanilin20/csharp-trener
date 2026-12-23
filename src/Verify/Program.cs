@@ -48,6 +48,9 @@ foreach (var file in Directory.GetFiles(dir, "*.txt").OrderBy(f => f, StringComp
             var s = await Engine.Run(new Request { Code = t.Start, Unity = t.Unity, Need = t.Need, Ban = t.Ban, Tests = t.Tests });
             if (s.Status == "ok") Bad("заготовка вже проходить усі тести");
         }
+        // Відомі хибні розв'язки мають падати, а інші правильні проходити.
+        foreach (var x in t.Wrong) if ((await Engine.Run(new Request { Code = x, Unity = t.Unity, Need = t.Need, Ban = t.Ban, Tests = t.Tests })) is { Status: "ok" or "compile" } w) Bad((w.Status == "ok" ? "зараховано хибний розв'язок:\n" : "хибний розв'язок не компілюється, тож нічого не доводить: " + w.Problems[0].Line + " " + w.Problems[0].Text + "\n") + x);
+        foreach (var x in t.Right) if ((await Engine.Run(new Request { Code = x, Unity = t.Unity, Need = t.Need, Ban = t.Ban, Tests = t.Tests })) is { Status: not "ok" } w) Bad($"відхилено правильний розв'язок ({w.Status}): " + w.Problems.FirstOrDefault()?.Text + w.Tests.LastOrDefault()?.Error + "\nвийшло:\n" + w.Tests.LastOrDefault()?.Got + "\nкод:\n" + x);
         if (string.IsNullOrWhiteSpace(t.Hint)) Bad("немає підказки --- hint");
         else if ((await Engine.Run(new Request { Code = t.Hint, Unity = t.Unity, Tests = t.Tests })).Status is "ok" or "rules") Bad("підказка сама є розв'язком: лиши тільки структуру");
         if (t.From != null && !ids.Contains(t.From)) Bad("from вказує на задачу, якої немає вище: " + t.From);
@@ -56,7 +59,7 @@ foreach (var file in Directory.GetFiles(dir, "*.txt").OrderBy(f => f, StringComp
     var page = Path.Combine(dir, "..", "syntax", Path.GetFileName(file));
     if (!File.Exists(page)) { bad++; say.WriteLine($"ПОГАНО немає сторінки syntax/{Path.GetFileName(file)}"); continue; }
     try { b.Syntax = Parser.Syntax(page); } catch (Exception e) { bad++; say.WriteLine($"ПОГАНО syntax/{Path.GetFileName(file)}: {e.Message}"); continue; }
-    foreach (var x in b.Topics.Where(x => x.Title != "Подумати" && b.Syntax.All(p => p.Title != x.Title))) { bad++; say.WriteLine($"ПОГАНО syntax/{Path.GetFileName(file)}: немає теми «{x.Title}»"); }
+    foreach (var x in b.Topics.Where(x => x.Title is not ("Подумати" or "Згадати старе") && b.Syntax.All(p => p.Title != x.Title))) { bad++; say.WriteLine($"ПОГАНО syntax/{Path.GetFileName(file)}: немає теми «{x.Title}»"); }
     foreach (var p in b.Syntax)
         foreach (var c in p.Parts.Where(c => c.Code != null))
         {
@@ -87,7 +90,7 @@ class TaskItem
 {
     public string Id { get; set; } public string Title { get; set; } public string Tag { get; set; } public string From { get; set; }
     public bool Unity { get; set; } public string[] Need { get; set; } = []; public string[] Ban { get; set; } = [];
-    public string Text { get; set; } public string Start { get; set; } public string Hint { get; set; } [System.Text.Json.Serialization.JsonIgnore] public string Sol { get; set; } public Test[] Tests { get; set; } = [];
+    public string Text { get; set; } public string Start { get; set; } public string Hint { get; set; } [System.Text.Json.Serialization.JsonIgnore] public string Sol { get; set; } [System.Text.Json.Serialization.JsonIgnore] public string[] Wrong { get; set; } = []; [System.Text.Json.Serialization.JsonIgnore] public string[] Right { get; set; } = []; public Test[] Tests { get; set; } = [];
 }
 
 static class Parser
@@ -106,7 +109,14 @@ static class Parser
             if (P("out") == null) throw new Exception(t.Id + ": немає --- out");
             if (P("tests") is string more)
                 foreach (var x in more.Split("\n===\n")) list.Add(main ? new Test { Main = x.Trim('\n') } : new Test { In = x.Trim('\n') });
-            t.Tests = list.ToArray(); t = null; parts.Clear();
+            t.Tests = list.ToArray(); t.Wrong = Codes("wrong"); t.Right = Codes("right"); t = null; parts.Clear();
+            // Цілий код або правки до розв'язку: рядок «- було», під ним «+ стало» (без нього рядок зникає).
+            string[] Codes(string k) => P(k)?.Split("\n===\n").Select(x =>
+            {
+                var l = x.Trim('\n').Split('\n'); if (!l.All(y => y.StartsWith("- ") || y.StartsWith("+ "))) return x.Trim('\n');
+                var s = t.Sol; for (int i = 0; i < l.Length; i++) { if (l[i][0] != '-' || !s.Contains(l[i][2..])) throw new Exception($"{t.Id}: у розв'язку немає «{l[i][2..]}»"); s = s.Replace(l[i][2..], i + 1 < l.Length && l[i + 1][0] == '+' ? l[++i][2..] : ""); }
+                return s;
+            }).ToArray() ?? [];
         }
         foreach (var raw in File.ReadAllLines(file))
         {
@@ -115,7 +125,7 @@ static class Parser
             if (line.StartsWith("== ")) { Close(); b.Topics.Add(topic = new Topic { Title = line[3..].Trim() }); continue; }
             if (line.StartsWith("# ") && t == null) { b.Title = line[2..].Trim(); continue; }
             if (t == null) { if (line != "") throw new Exception($"незрозумілий рядок {no}: {line}"); continue; }
-            if (line.StartsWith("--- ")) { part = line[4..].Trim(); if (part is not ("in" or "out" or "main" or "start" or "hint" or "sol" or "tests")) throw new Exception($"невідома частина {part}, рядок {no}"); parts[part] = new(); continue; }
+            if (line.StartsWith("--- ")) { part = line[4..].Trim(); if (part is not ("in" or "out" or "main" or "start" or "hint" or "sol" or "tests" or "wrong" or "right")) throw new Exception($"невідома частина {part}, рядок {no}"); parts[part] = new(); continue; }
             if (part == "text" && parts["text"].Length == 0)
             {
                 string[] L(string s) => s.Split(',').Select(x => x.Trim()).Where(x => x != "").ToArray();
@@ -125,6 +135,7 @@ static class Parser
                 if (line.StartsWith("from:")) { t.From = line[5..].Trim(); continue; }
                 if (line == "unity") { t.Unity = true; continue; }
             }
+            else if (part == "text" && (line == "unity" || System.Text.RegularExpressions.Regex.IsMatch(line, "^(need|ban|tag|from):"))) throw new Exception($"{t.Id}: «{line}» має стояти перед умовою, рядок {no}");
             parts[part].Append(line).Append('\n');
         }
         Close(); return b;
@@ -186,6 +197,46 @@ static class SelfTest
         await Check("Unity: поворот", "using UnityEngine;\npublic class A : MonoBehaviour { void Update(){ transform.Rotate(0, 90 * Time.deltaTime, 0); } }",
             r => r.Status == "ok", unity: true, main: "var g = Sim.Make(\"a\"); g.AddComponent<A>(); Sim.Seconds(1); Console.WriteLine(g.transform.eulerAngles); Console.WriteLine(g.transform.forward);", expect: "(0.00, 90.00, 0.00)\n(1.00, 0.00, 0.00)");
         void Is(string name, bool good, object got) { if (!good) bad++; say.WriteLine((good ? "ок      " : "ПОГАНО  ") + name + (good ? "" : "\n" + JsonSerializer.Serialize(got, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))); }
+        // Unity поводиться як справжня: тут звіряємо з документацією порядку подій, SetActive, Instantiate й корутин.
+        async Task Uni(string name, string code, string main, string expect) => await Check("Unity: " + name, "using UnityEngine; using System.Collections; using System.Collections.Generic;\n" + code, r => r.Status == "ok", unity: true, main: main, expect: expect);
+        const string Say = "public class A : MonoBehaviour { void Awake(){ print(\"Awake\"); } void OnEnable(){ print(\"OnEnable\"); } void OnDisable(){ print(\"OnDisable\"); } void Start(){ print(\"Start\"); } void OnDestroy(){ print(\"OnDestroy\"); } }";
+        await Uni("вимкнений об'єкт мовчить до ввімкнення", Say, "var g = Sim.Make(\"a\"); g.SetActive(false); g.AddComponent<A>(); Sim.Step(); Console.WriteLine(\"-\"); g.SetActive(true); Sim.Step(); g.SetActive(false); g.SetActive(true); Sim.Step();", "-\nAwake\nOnEnable\nStart\nOnDisable\nOnEnable");
+        await Uni("дитина вимкненого об'єкта теж мовчить", Say, "var p = Sim.Make(\"p\"); var g = Sim.Make(\"a\"); g.transform.SetParent(p.transform); p.SetActive(false); g.AddComponent<A>(); Console.WriteLine(g.activeSelf + \" \" + g.activeInHierarchy); p.SetActive(true); p.SetActive(false);", "True False\nAwake\nOnEnable\nOnDisable");
+        await Uni("enabled вмикає й вимикає скрипт", Say, "var a = Sim.Make(\"a\").AddComponent<A>(); a.enabled = false; Sim.Step(); a.enabled = true; Sim.Step(); Object.Destroy(a.gameObject); Sim.Step();", "Awake\nOnEnable\nOnDisable\nOnEnable\nStart\nOnDisable\nOnDestroy");
+        await Uni("yield return null чекає наступного кадру", "public class A : MonoBehaviour { IEnumerator Start(){ for (int i = 0; i < 3; i++) { print(Time.frameCount); yield return null; } } }", "Sim.Make(\"a\").AddComponent<A>(); Sim.Step(4);", "1\n2\n3");
+        await Uni("дві корутини йдуть по черзі", "public class A : MonoBehaviour { void Start(){ StartCoroutine(Go(\"а\")); StartCoroutine(Go(\"б\")); } IEnumerator Go(string s){ print(s + 1); yield return null; print(s + 2); yield return null; print(s + 3); } }", "Sim.Make(\"a\").AddComponent<A>(); for (int i = 0; i < 3; i++) { Sim.Step(); Console.WriteLine(\"-\"); }", "а1\nб1\n-\nа2\nб2\n-\nа3\nб3\n-");
+        await Uni("корутина в корутині: далі одразу, щойно та скінчилась", "public class A : MonoBehaviour { IEnumerator Start(){ yield return StartCoroutine(In()); print(\"далі \" + Time.frameCount); } IEnumerator In(){ yield return null; print(\"кінець \" + Time.frameCount); } }", "Sim.Make(\"a\").AddComponent<A>(); Sim.Step(4);", "кінець 2\nдалі 2");
+        await Uni("кінець кадру ще в тому ж кадрі", "public class A : MonoBehaviour { IEnumerator Start(){ yield return new WaitForEndOfFrame(); print(\"кінець \" + Time.frameCount); } void LateUpdate(){ if (Time.frameCount == 1) print(\"LateUpdate\"); } }", "Sim.Make(\"a\").AddComponent<A>(); Sim.Step(2);", "LateUpdate\nкінець 1");
+        await Uni("вимкнений об'єкт зупиняє свої корутини назавжди", "public class A : MonoBehaviour { public IEnumerator Go(){ while (true) { print(Time.frameCount); yield return null; } } }", "var a = Sim.Make(\"a\").AddComponent<A>(); Sim.Step(); a.StartCoroutine(a.Go()); Sim.Step(); a.gameObject.SetActive(false); a.gameObject.SetActive(true); Sim.Step(3); Console.WriteLine(\"тихо\");", "1\n2\nтихо");
+        await Uni("копія вимкненого префаба вимкнена", Say, "var g = Sim.Make(\"a\"); g.SetActive(false); g.AddComponent<A>(); var k = Object.Instantiate(g); Console.WriteLine(k.activeSelf); k.SetActive(true);", "False\nAwake\nOnEnable");
+        await Uni("копія одразу дитиною", "", "var home = Sim.Make(\"дім\", 10); var g = Sim.Make(\"a\", 1, 2, 3); var k = Object.Instantiate(g, home.transform); Console.WriteLine(k.transform.parent.name + \" \" + k.transform.position); var m = Object.Instantiate(g, new Vector3(5, 0, 0), Quaternion.identity, home.transform); Console.WriteLine(m.transform.position + \" \" + home.transform.childCount);", "дім (11.00, 2.00, 3.00)\n(5.00, 0.00, 0.00) 2");
+        await Check("Unity: сцени, рахунок на екрані й збереження", "using UnityEngine; using UnityEngine.SceneManagement; using TMPro;\npublic class A : MonoBehaviour { public TMP_Text label; void Start(){ PlayerPrefs.SetInt(\"best\", PlayerPrefs.GetInt(\"best\", 3) + 1); label.text = SceneManager.GetActiveScene().name + PlayerPrefs.GetInt(\"best\"); SceneManager.LoadScene(\"Гра\"); } }",
+            r => r.Status == "ok", unity: true, main: "var g = Sim.Make(\"a\"); var t = Sim.Make(\"t\").AddComponent<TMPro.TextMeshProUGUI>(); g.AddComponent<A>().label = t; Sim.Step(); Console.WriteLine(t.text); Console.WriteLine(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name + \" \" + UnityEngine.PlayerPrefs.HasKey(\"best\"));", expect: "SampleScene4\nГра True");
+
+        // Правила дивляться на зміст коду, а не на слово.
+        async Task Rule(string name, string what, string code, bool has) => await Check($"правило «{what}»: {name}", code, r => (r.Status != "rules") == has && r.Status is "ok" or "rules", expect: null, need: [what]);
+        await Rule("var зі Split це масив", "масив", "var a = \"1 2\".Split(' '); Console.WriteLine(a[0]);", true);
+        await Rule("var із ToArray це масив", "масив", "var a = new List<int> { 1 }.ToArray(); Console.WriteLine(a[0]);", true);
+        await Rule("список не масив", "масив", "var a = new List<int> { 1 }; Console.WriteLine(a[0]);", false);
+        await Rule("using System угорі не рахується", "using", "using System;\nConsole.WriteLine(1);", false);
+        await Rule("using var", "using", "using var s = new StringWriter(); s.Write(1); Console.WriteLine(s);", true);
+        await Rule("using ( )", "using", "using (var s = new StringWriter()) { s.Write(1); Console.WriteLine(s); }", true);
+        await Rule("сам себе", "рекурсія", "int F(int n) => n < 2 ? 1 : n * F(n - 1);\nConsole.WriteLine(F(4));", true);
+        await Rule("двоє кличуть одне одного", "рекурсія", "bool Even(int n) => n == 0 || Odd(n - 1);\nbool Odd(int n) => n != 0 && Even(n - 1);\nConsole.WriteLine(Even(4));", true);
+        await Rule("чужий метод із тим самим ім'ям", "рекурсія", "int Max(int a, int b) => Math.Max(a, b);\nConsole.WriteLine(Max(1, 2));", false);
+        await Rule("=> теж повертає", "return", "int F(int n) => n * 2;\nConsole.WriteLine(F(4));", true);
+        await Rule("поле без слова теж приватне", "private", "Console.WriteLine(new A().Get());\nclass A { int x = 1; public int Get() => x; }", true);
+        await Rule("метод без слова ще не привід", "private", "Console.WriteLine(new A().x);\nclass A { public int x = 1; void F() { } }", false);
+        await Rule("switch за типом те саме, що is", "is", "object o = 1; Console.WriteLine(o switch { int n => n, _ => 0 });", true);
+        await Rule("лише інший порядок виводу", "обмін змінних", "string a = \"а\", b = \"б\"; Console.WriteLine(b + a);", false);
+        await Rule("обмін кортежем", "обмін змінних", "string a = \"а\", b = \"б\"; (a, b) = (b, a); Console.WriteLine(a + b);", true);
+        await Rule("змінна лежить без діла", "усі свої змінні", "string a = \"а\"; Console.WriteLine(\"а\");", false);
+        await Rule("усе public", "private", "Console.WriteLine(new A().x);\nclass A { public int x = 1; }", false);
+        await Rule("виклик .Min(", ".Min", "Console.WriteLine(new[] { 1, 2 }.Min());", true);
+        await Rule("саме лише слово Min", ".Min", "(int Min, int Max) r = (1, 2); Console.WriteLine(r.Min);", false);
+        await Check("сон довший за ліміт", "Thread.Sleep(900); Console.WriteLine(1);", r => Err(r, "Time limit"), expect: "1");
+        Is("службове слово не лишається в умові", Throws("# Б\n== т\n### a | A\nТекст умови.\nban: switch\n--- in\n--- out\n1\n--- hint\n-\n--- sol\n1") && !Throws("# Б\n== т\n### a | A\nban: switch\nТекст умови.\n--- in\n--- out\n1\n--- hint\n-\n--- sol\n1"), null);
+        bool Throws(string text) { var f = Path.GetTempFileName(); File.WriteAllText(f, text); try { Parser.Read(f); return false; } catch { return true; } finally { File.Delete(f); } }
         Response C(string code, bool unity = false) => Engine.Check(new Request { Code = code, Unity = unity });
         Hints H(string code, bool unity = false) => Engine.Complete(new Ask { Code = code.Replace("|", ""), Pos = code.IndexOf('|'), Unity = unity });
         bool Has(Hints h, params string[] n) => n.All(x => h.List.Any(y => y.Label == x));

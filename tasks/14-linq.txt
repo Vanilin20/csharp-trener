@@ -1,11 +1,53 @@
 # LINQ
 
+== Згадати старе
+
+### z-morze | Morse Beeps
+need: StringBuilder, Dictionary
+Зчитай слово з літер `A`, `E`, `N`, `O`, `S`, `T` і виведи його азбукою Морзе, коди через пробіл: A `.-`, E `.`, N `-.`, O `---`, S `...`, T `-`.
+Коди тримай у `Dictionary`, а відповідь збирай у `StringBuilder`.
+--- in
+SOS
+--- out
+... --- ...
+--- hint
+словник: літера і її код
+var sb = new StringBuilder();
+foreach (літера слова)
+{
+    якщо щось уже є, дописати пробіл
+    дописати код
+}
+вивести
+--- sol
+using System.Text;
+
+var code = new Dictionary<char, string> { ['A'] = ".-", ['E'] = ".", ['N'] = "-.", ['O'] = "---", ['S'] = "...", ['T'] = "-" };
+var sb = new StringBuilder();
+foreach (char c in Console.ReadLine())
+{
+    if (sb.Length > 0) sb.Append(' ');
+    sb.Append(code[c]);
+}
+Console.WriteLine(sb);
+--- tests
+E
+===
+NOTES
+===
+SEASON
+===
+TAT
+--- wrong
+- ['N'] = "-."
++ ['N'] = ".-"
+
 == Where і Select
 
 ### where-1 | The Wounded
 need: Where, Select
 ban: цикл
-Рядок зі здоров'ям мурах через пробіл. Одним ланцюжком LINQ виведи через пробіл тих, у кого менше 50, додавши кожному 10. Якщо таких немає, виведи порожній рядок у квадратних дужках: відповідь завжди в `[ ]`.
+Рядок зі здоров'ям мурах через пробіл. Одним ланцюжком LINQ виведи через пробіл тих, у кого менше 50, додавши кожному 10. Якщо таких немає, виведи порожній рядок у квадратних дужках: відповідь завжди в `[]`.
 --- in
 80 20 49 50
 --- out
@@ -74,22 +116,26 @@ Console.WriteLine(string.Join(", ", res));
 ### orderby | Leaderboard
 need: OrderByDescending, ThenBy
 ban: цикл
-Рядок виду `Соля:120 Жук:90 Оса:120`. Виведи імена від найбільших очок до найменших, а за однакових очок за абеткою. Через пробіл.
+Рядок виду `Соля:120 Жук:90 Оса:120`. Виведи імена від найбільших очок до найменших, а за однакових очок за українською абеткою. Через пробіл.
 --- in
 Соля:120 Жук:90 Оса:120
 --- out
 Оса Соля Жук
 --- hint
+var abc = StringComparer.Create(new CultureInfo("uk-UA"), false);   // українська абетка
 рядок.Split(' ')
      .Select(s => s.Split(':'))            // p[0] ім'я, p[1] очки
      .OrderByDescending(p => очки числом)
-     .ThenBy(p => ім'я, StringComparer.Ordinal)
+     .ThenBy(p => ім'я, abc)
      .Select(p => ім'я)
 --- sol
+using System.Globalization;
+
+var abc = StringComparer.Create(new CultureInfo("uk-UA"), false);
 var res = Console.ReadLine().Split(' ')
     .Select(s => s.Split(':'))
     .OrderByDescending(p => int.Parse(p[1]))
-    .ThenBy(p => p[0], StringComparer.Ordinal)
+    .ThenBy(p => p[0], abc)
     .Select(p => p[0]);
 Console.WriteLine(string.Join(" ", res));
 --- tests
@@ -98,11 +144,16 @@ Console.WriteLine(string.Join(" ", res));
 В:5 Б:5 А:5
 ===
 А:9 Б:10 В:100
+===
+Яна:5 Іван:5 Єва:5 Ганна:5 Ґонта:5
+--- wrong
+- , abc)
++ , StringComparer.Ordinal)
 
 ### first-any | Nearest Enemy
+ban: цикл
 need: Any, First
 Напиши `record Enemy(string Name, int Distance, bool Alive)` і `static class Radar` з методом `Nearest(List<Enemy> enemies)`: ім'я найближчого живого ворога або `нікого`. Перевірку зроби через `Any`, пошук через `OrderBy` і `First`.
-ban: цикл
 --- main
 var list = new List<Enemy>
 {
@@ -199,29 +250,38 @@ Console.WriteLine($"сума {a.Sum()}, середнє {a.Average():F1}, най�
 ### groupby | Stock by Kind
 need: GroupBy
 ban: цикл
-Рядок виду `зброя:меч їжа:мед зброя:лук`. Згрупуй за видом і виведи кожен вид з нового рядка за абеткою: `вид (кількість): речі через кому`.
+Рядок виду `зброя:меч їжа:мед зброя:лук`. Згрупуй за видом і виведи кожен вид з нового рядка за українською абеткою: `вид (кількість): речі через кому`.
 --- in
 зброя:меч їжа:мед зброя:лук
 --- out
 зброя (2): меч, лук
 їжа (1): мед
 --- hint
+var abc = StringComparer.Create(new CultureInfo("uk-UA"), false);   // українська абетка
 рядок.Split(' ')
      .Select(s => s.Split(':'))
      .GroupBy(p => вид)
-     .OrderBy(g => g.Key, StringComparer.Ordinal)
+     .OrderBy(g => g.Key, abc)
      .Select(g => $"{g.Key} ({g.Count()}): речі групи через кому")
 --- sol
+using System.Globalization;
+
+var abc = StringComparer.Create(new CultureInfo("uk-UA"), false);
 var lines = Console.ReadLine().Split(' ')
     .Select(s => s.Split(':'))
     .GroupBy(p => p[0])
-    .OrderBy(g => g.Key, StringComparer.Ordinal)
+    .OrderBy(g => g.Key, abc)
     .Select(g => $"{g.Key} ({g.Count()}): {string.Join(", ", g.Select(p => p[1]))}");
 Console.WriteLine(string.Join("\n", lines));
 --- tests
 а:1
 ===
 в:1 б:2 а:3 б:4 в:5 в:6
+===
+яма:1 їжа:2 ґава:3 гра:4 єті:5
+--- wrong
+- , abc)
++ , StringComparer.Ordinal)
 
 ### todictionary | Instant Dictionary
 need: ToDictionary
@@ -252,7 +312,7 @@ Console.WriteLine(count.GetValueOrDefault(Console.ReadLine()));
 ### selectmany | Every Backpack
 need: SelectMany
 ban: цикл
-Перший рядок `n`, далі `n` рядків: речі кожного гравця через пробіл. Виведи всі різні речі за абеткою через пробіл. Рядки можна зчитати через `Enumerable.Range`.
+Перший рядок `n`, далі `n` рядків: речі кожного гравця через пробіл. Виведи всі різні речі за українською абеткою через пробіл. Рядки можна зчитати через `Enumerable.Range`.
 --- in
 2
 меч лук
@@ -260,14 +320,18 @@ ban: цикл
 --- out
 лук меч щит
 --- hint
+var abc = StringComparer.Create(new CultureInfo("uk-UA"), false);   // українська абетка
 var рюкзаки = Enumerable.Range(0, n).Select(_ => прочитати і Split).ToList();
 рюкзаки.SelectMany(b => b)
        .Distinct()
-       .OrderBy(x => x, StringComparer.Ordinal)
+       .OrderBy(x => x, abc)
 --- sol
+using System.Globalization;
+
+var abc = StringComparer.Create(new CultureInfo("uk-UA"), false);
 int n = int.Parse(Console.ReadLine());
 var bags = Enumerable.Range(0, n).Select(_ => Console.ReadLine().Split(' ')).ToList();
-Console.WriteLine(string.Join(" ", bags.SelectMany(b => b).Distinct().OrderBy(x => x, StringComparer.Ordinal)));
+Console.WriteLine(string.Join(" ", bags.SelectMany(b => b).Distinct().OrderBy(x => x, abc)));
 --- tests
 1
 в б а
@@ -276,6 +340,13 @@ Console.WriteLine(string.Join(" ", bags.SelectMany(b => b).Distinct().OrderBy(x 
 а
 а
 а
+===
+2
+яма їжа ґава
+гра ікс єті
+--- wrong
+- , abc)
++ , StringComparer.Ordinal)
 
 ### zip-join | Prices and Amounts
 need: Join
@@ -316,7 +387,7 @@ Console.WriteLine(Shop.Total(new List<Price>(), new List<Order> { new Order("а"
 tag: олімп
 need: GroupBy
 ban: цикл
-Слова через пробіл. Анаграми це слова з однакових літер у різному порядку. Знайди всі групи, де щонайменше два різних слова. Виведи кожну групу з нового рядка: слова за абеткою через пробіл. Групи впорядкуй: спершу більші, а однакові за розміром за першим словом. Якщо груп немає, виведи `немає`.
+Слова через пробіл. Анаграми це слова з однакових літер у різному порядку. Знайди всі групи, де щонайменше два різних слова. Виведи кожну групу з нового рядка: слова за українською абеткою через пробіл. Групи впорядкуй: спершу більші, а однакові за розміром за першим словом. Якщо груп немає, виведи `немає`.
 Однакові слова рахуй як одне. Усе без жодного циклу.
 --- in
 кіт тік сон ніс син рис сир тік
@@ -324,6 +395,7 @@ ban: цикл
 кіт тік
 рис сир
 --- hint
+var abc = StringComparer.Create(new CultureInfo("uk-UA"), false);   // українська абетка
 слова.Distinct()
      .GroupBy(w => літери слова за абеткою)     // string.Concat(w.OrderBy(c => c))
      .Select(g => слова групи за абеткою, ToList)
@@ -331,13 +403,16 @@ ban: цикл
      .OrderByDescending(розмір).ThenBy(перше слово)
      .Select(g => через пробіл)
 --- sol
+using System.Globalization;
+
+var abc = StringComparer.Create(new CultureInfo("uk-UA"), false);
 var groups = Console.ReadLine().Split(' ')
     .Distinct()
     .GroupBy(w => string.Concat(w.OrderBy(c => c)))
-    .Select(g => g.OrderBy(w => w, StringComparer.Ordinal).ToList())
+    .Select(g => g.OrderBy(w => w, abc).ToList())
     .Where(g => g.Count > 1)
     .OrderByDescending(g => g.Count)
-    .ThenBy(g => g[0], StringComparer.Ordinal)
+    .ThenBy(g => g[0], abc)
     .Select(g => string.Join(" ", g))
     .ToList();
 Console.WriteLine(groups.Any() ? string.Join("\n", groups) : "немає");
@@ -347,3 +422,5 @@ Console.WriteLine(groups.Any() ? string.Join("\n", groups) : "немає");
 мало лома амол кіт тік
 ===
 вб бв ба аб
+===
+їсти стиї ґав ваґ гав ваг

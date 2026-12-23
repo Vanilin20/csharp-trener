@@ -33,7 +33,7 @@ void Greet(string name)
 
 ### krytychnyi | Critical Hit
 need: метод, return
-Напиши метод `Damage(int attack, int armor, bool crit)`, який повертає урон: атака мінус броня, при критичному ударі результат подвоюється. Менше 1 урон не буває.
+Напиши метод `Damage(int attack, int armor, bool crit)`, який повертає шкоду: атака мінус броня, при критичному ударі результат подвоюється. Менше 1 шкода не буває.
 Зчитай атаку, броню і `так`/`ні`, виведи результат методу.
 --- in
 10
@@ -78,6 +78,10 @@ int Damage(int attack, int armor, bool crit)
 100
 1
 так
+--- right
+Console.WriteLine(Damage(int.Parse(Console.ReadLine()), int.Parse(Console.ReadLine()), Console.ReadLine() == "так"));
+
+int Damage(int attack, int armor, bool crit) => Math.Max(1, (attack - armor) * (crit ? 2 : 1));
 
 ### proste | Prime Number
 need: метод, return
@@ -114,6 +118,11 @@ bool IsPrime(int n)
 50
 ===
 100
+===
+125
+--- wrong
+- for (int d = 2; d * d <= n; d++) if (n % d == 0) return false;
++ foreach (int d in new[] { 2, 3, 5, 7 }) if (n != d && n % d == 0) return false;
 
 == Перевантаження і значення за замовчуванням
 
@@ -367,6 +376,12 @@ long Fact(int n)
 20
 ===
 13
+--- wrong
+int n = int.Parse(Console.ReadLine());
+Console.WriteLine(Fact(n));
+
+long Fact(int n) => Other.Fact(n);
+static class Other { public static long Fact(int n) => n < 2 ? 1 : Enumerable.Range(1, n).Aggregate(1L, (a, b) => a * b); }
 
 ### suma-tsyfr | Digit Sum
 need: рекурсія
@@ -449,6 +464,28 @@ int Fill(int x, int y)
 2
 ......
 ######
+===
+3
+...
+##.
+...
+===
+5
+.....
+.###.
+...#.
+####.
+.....
+===
+3
+.#...
+.#.#.
+...#.
+--- wrong
+-  + Fill(x - 1, y)
+-  + Fill(x, y - 1)
+===
+-  + Fill(x, y - 1)
 
 == Подумати
 

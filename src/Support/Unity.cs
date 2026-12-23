@@ -138,6 +138,7 @@ namespace UnityEngine
     public static class Time
     {
         public static float deltaTime { get; internal set; } public static float time { get; internal set; }
+        public static float unscaledDeltaTime { get; internal set; } public static float unscaledTime { get; internal set; }
         public static float fixedDeltaTime { get; set; } = 0.02f; public static float timeScale { get; set; } = 1; public static int frameCount { get; internal set; }
     }
 
@@ -197,8 +198,12 @@ namespace UnityEngine
         public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
         public override string ToString() => name + " (" + GetType().Name + ")";
         public static void Destroy(Object o, float delay = 0) { if (!(o is null)) Sim.kill.Add((o, Time.time + delay)); }
-        public static T Instantiate<T>(T src) where T : Object => (T)Sim.Clone(src, null, null);
-        public static T Instantiate<T>(T src, Vector3 p, Quaternion r) where T : Object => (T)Sim.Clone(src, p, r);
+        public static T Instantiate<T>(T src) where T : Object => (T)Sim.Clone(src, null, null, null);
+        public static T Instantiate<T>(T src, Vector3 p, Quaternion r) where T : Object => (T)Sim.Clone(src, p, r, null);
+        public static T Instantiate<T>(T src, Transform parent) where T : Object => (T)Sim.Clone(src, null, null, parent);
+        public static T Instantiate<T>(T src, Transform parent, bool world) where T : Object { var c = Instantiate(src, world ? null : parent); if (world) (c as GameObject ?? (c as Component)?.gameObject)?.transform.SetParent(parent); return c; }
+        public static T Instantiate<T>(T src, Vector3 p, Quaternion r, Transform parent) where T : Object => (T)Sim.Clone(src, p, r, parent);
+        public static void DontDestroyOnLoad(Object o) { if ((o as GameObject ?? (o as Component)?.gameObject) is { } g) g.keep = true; }
         public static T FindObjectOfType<T>() where T : class => Sim.Comps().OfType<T>().FirstOrDefault();
         public static T FindFirstObjectByType<T>() where T : class => FindObjectOfType<T>();
         public static T[] FindObjectsOfType<T>() where T : class => Sim.Comps().OfType<T>().ToArray();
@@ -208,9 +213,9 @@ namespace UnityEngine
 
     public class GameObject : Object
     {
-        internal List<Component> comps = new List<Component>();
+        internal List<Component> comps = new List<Component>(); internal bool keep;
         public string tag { get; set; } = "Untagged";
-        public bool activeSelf { get; private set; } = true;
+        public bool activeSelf { get; internal set; } = true;
         public bool activeInHierarchy => activeSelf && (transform.parent == null || transform.parent.gameObject.activeInHierarchy);
         public Transform transform { get; }
         public GameObject() : this("New Game Object") { }
@@ -220,19 +225,19 @@ namespace UnityEngine
             foreach (var rc in t.GetCustomAttributesData().Where(a => a.AttributeType == typeof(RequireComponent)))
                 if (rc.ConstructorArguments[0].Value is Type need && !comps.Any(need.IsInstanceOfType)) Add(need);
             var c = (Component)Activator.CreateInstance(t); c.gameObject = this; comps.Add(c);
-            if (c is MonoBehaviour m && Sim.running) Sim.Wake(m);
+            if (c is MonoBehaviour m && Sim.running && activeInHierarchy) Sim.Wake(m);
             return c;
         }
         public T AddComponent<T>() where T : Component => (T)Add(typeof(T));
         public T GetComponent<T>() => comps.OfType<T>().FirstOrDefault(c => !((Component)(object)c).dead);
         public bool TryGetComponent<T>(out T c) { c = GetComponent<T>(); return c != null; }
         public T GetComponentInChildren<T>() { var c = GetComponent<T>(); if (c != null) return c; foreach (var k in transform.kids) { c = k.gameObject.GetComponentInChildren<T>(); if (c != null) return c; } return default; }
-        public void SetActive(bool v) { if (v == activeSelf) return; activeSelf = v; foreach (var m in comps.OfType<MonoBehaviour>().ToArray()) Sim.Send(m, v ? "OnEnable" : "OnDisable"); }
+        public void SetActive(bool v) { if (v == activeSelf) return; bool was = activeInHierarchy; activeSelf = v; if (was != activeInHierarchy) Sim.Turn(this, v); }
         public bool CompareTag(string t) => tag == t;
-        public static GameObject Find(string n) => Sim.objects.FirstOrDefault(o => !o.dead && o.activeSelf && o.name == n);
-        public static GameObject FindWithTag(string t) => Sim.objects.FirstOrDefault(o => !o.dead && o.activeSelf && o.tag == t);
+        public static GameObject Find(string n) => Sim.objects.FirstOrDefault(o => !o.dead && o.activeInHierarchy && o.name == n);
+        public static GameObject FindWithTag(string t) => Sim.objects.FirstOrDefault(o => !o.dead && o.activeInHierarchy && o.tag == t);
         public static GameObject FindGameObjectWithTag(string t) => FindWithTag(t);
-        public static GameObject[] FindGameObjectsWithTag(string t) => Sim.objects.Where(o => !o.dead && o.activeSelf && o.tag == t).ToArray();
+        public static GameObject[] FindGameObjectsWithTag(string t) => Sim.objects.Where(o => !o.dead && o.activeInHierarchy && o.tag == t).ToArray();
     }
 
     public class Component : Object
@@ -253,7 +258,12 @@ namespace UnityEngine
         Transform par;
         public Vector3 localPosition; public Quaternion localRotation = Quaternion.identity; public Vector3 localScale = Vector3.one;
         public Transform parent { get => par; set => SetParent(value); }
-        public void SetParent(Transform p) { var pos = position; var rot = rotation; par?.kids.Remove(this); par = p; p?.kids.Add(this); position = pos; rotation = rot; }
+        public void SetParent(Transform p)
+        {
+            bool was = gameObject.activeInHierarchy; var pos = position; var rot = rotation; par?.kids.Remove(this); par = p; p?.kids.Add(this); position = pos; rotation = rot;
+            if (was != gameObject.activeInHierarchy) Sim.Turn(gameObject, !was);
+        }
+        public void SetParent(Transform p, bool world) { var lp = localPosition; var lr = localRotation; SetParent(p); if (!world) { localPosition = lp; localRotation = lr; } }
         public int childCount => kids.Count; public Transform GetChild(int i) => kids[i];
         public Vector3 position
         {
@@ -277,13 +287,20 @@ namespace UnityEngine
     }
     public enum Space { World, Self }
 
-    public class Behaviour : Component { public bool enabled { get; set; } = true; }
+    public class Behaviour : Component
+    {
+        bool on = true;
+        public bool enabled { get => on; set { if (value == on) return; on = value; if (this is MonoBehaviour m && m.awoken && gameObject.activeInHierarchy) Sim.Send(m, value ? "OnEnable" : "OnDisable"); } }
+        public bool isActiveAndEnabled => on && gameObject.activeInHierarchy;
+    }
     public class YieldInstruction { }
     public class WaitForSeconds : YieldInstruction { internal float s; public WaitForSeconds(float s) { this.s = s; } }
+    public class WaitForSecondsRealtime : YieldInstruction { internal float s; public WaitForSecondsRealtime(float s) { this.s = s; } }
     public class WaitForEndOfFrame : YieldInstruction { }
     public class WaitForFixedUpdate : YieldInstruction { }
-    public class Coroutine : YieldInstruction { internal IEnumerator e; internal string method; internal MonoBehaviour owner; internal float until; internal bool done; internal Coroutine wait; internal Func<bool> cond; }
+    public class Coroutine : YieldInstruction { internal IEnumerator e; internal string method; internal MonoBehaviour owner; internal float until, real; internal bool done; internal Coroutine wait; internal Func<bool> cond; /* коли прокинутись: після Update, наприкінці кадру, після FixedUpdate */ internal int phase, frame; }
     public class WaitUntil : YieldInstruction { internal Func<bool> f; public WaitUntil(Func<bool> f) { this.f = f; } }
+    public class WaitWhile : YieldInstruction { internal Func<bool> f; public WaitWhile(Func<bool> f) { this.f = f; } }
 
     public class MonoBehaviour : Behaviour
     {
@@ -317,6 +334,18 @@ namespace UnityEngine
     public class BoxCollider : Collider { } public class SphereCollider : Collider { public float radius { get; set; } = 0.5f; }
     public class Collision { public Collider collider { get; internal set; } public GameObject gameObject => collider.gameObject; public Transform transform => collider.transform; }
 
+    public class Camera : Behaviour { public static Camera main => GameObject.FindWithTag("MainCamera")?.GetComponent<Camera>(); public float fieldOfView { get; set; } = 60; public Color backgroundColor { get; set; } }
+    /// Збереження: у тестах живе в пам'яті й зникає разом із тестом.
+    public static class PlayerPrefs
+    {
+        internal static Dictionary<string, object> all = new Dictionary<string, object>();
+        static T Get<T>(string k, T d) => all.TryGetValue(k, out var v) && v is T t ? t : d;
+        public static void SetInt(string k, int v) => all[k] = v; public static int GetInt(string k, int d = 0) => Get(k, d);
+        public static void SetFloat(string k, float v) => all[k] = v; public static float GetFloat(string k, float d = 0) => Get(k, d);
+        public static void SetString(string k, string v) => all[k] = v; public static string GetString(string k, string d = "") => Get(k, d);
+        public static bool HasKey(string k) => all.ContainsKey(k); public static void DeleteKey(string k) => all.Remove(k); public static void DeleteAll() => all.Clear(); public static void Save() { }
+    }
+
     /// Керує «грою» в тестах: крок кадрів, клавіші, зіткнення.
     public static class Sim
     {
@@ -330,7 +359,7 @@ namespace UnityEngine
         public static void Reset()
         {
             objects = new List<GameObject>(); routines = new List<Coroutine>(); kill = new List<(Object, float)>(); invokes = new List<(MonoBehaviour, string, float, float)>();
-            running = true; fixedAcc = 0; Time.time = 0; Time.deltaTime = 0; Time.frameCount = 0; Time.timeScale = 1; Time.fixedDeltaTime = 0.02f;
+            running = true; fixedAcc = 0; Time.time = Time.unscaledTime = 0; Time.deltaTime = Time.unscaledDeltaTime = 0; PlayerPrefs.all.Clear(); SceneManagement.SceneManager.Reset(); Time.frameCount = 0; Time.timeScale = 1; Time.fixedDeltaTime = 0.02f;
             Input.held.Clear(); Input.down.Clear(); Input.up.Clear(); Random.InitState(1);
         }
         internal static IEnumerable<Component> Comps() => objects.Where(o => !o.dead && o.activeInHierarchy).SelectMany(o => o.comps).Where(c => !c.dead);
@@ -344,7 +373,14 @@ namespace UnityEngine
             catch (TargetInvocationException e) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw(); throw; }
             if (r is IEnumerator it) m.StartCoroutine(it);
         }
-        internal static void Wake(MonoBehaviour m) { if (m.awoken) return; m.awoken = true; Send(m, "Awake"); Send(m, "OnEnable"); }
+        internal static void Wake(MonoBehaviour m) { if (m.awoken) return; m.awoken = true; Send(m, "Awake"); if (Ok(m)) Send(m, "OnEnable"); }
+        /// Об'єкт з'явився або зник разом із дітьми. Уперше ввімкнені скрипти лише тепер отримують Awake.
+        internal static void Turn(GameObject g, bool on)
+        {
+            foreach (var m in g.comps.OfType<MonoBehaviour>().ToArray())
+                if (on && !m.awoken) Wake(m); else if (m.awoken) { if (!on) m.StopAllCoroutines(); if (m.enabled) Send(m, on ? "OnEnable" : "OnDisable"); }
+            foreach (var k in g.transform.kids.ToArray()) if (k.gameObject.activeSelf) Turn(k.gameObject, on);
+        }
         static MonoBehaviour[] Live() => Comps().OfType<MonoBehaviour>().Where(m => m.enabled).ToArray();
         static bool Ok(MonoBehaviour m) => !m.dead && m.enabled && m.gameObject.activeInHierarchy;
 
@@ -354,7 +390,7 @@ namespace UnityEngine
         static void Frame(float dt)
         {
             Support.Guard.Tick();
-            Time.deltaTime = dt * Time.timeScale; Time.time += Time.deltaTime; Time.frameCount++;
+            Time.deltaTime = dt * Time.timeScale; Time.time += Time.deltaTime; Time.unscaledDeltaTime = dt; Time.unscaledTime += dt; Time.frameCount++;
             foreach (var m in Live()) if (!m.started && Ok(m)) { m.started = true; Send(m, "Start"); }
             fixedAcc += Time.deltaTime;
             while (fixedAcc >= Time.fixedDeltaTime - 1e-6f)
@@ -368,6 +404,7 @@ namespace UnityEngine
                     b.linearVelocity += b.acc * Time.fixedDeltaTime; b.acc = Vector3.zero;
                     b.transform.position += b.linearVelocity * Time.fixedDeltaTime;
                 }
+                Resume(2);
             }
             foreach (var m in Live()) if (Ok(m) && m.started) Send(m, "Update");
             foreach (var i in invokes.ToArray())
@@ -376,22 +413,32 @@ namespace UnityEngine
                     invokes.Remove(i); if (i.Item4 > 0) invokes.Add((i.Item1, i.Item2, i.Item3 + i.Item4, i.Item4));
                     Send(i.Item1, i.Item2);
                 }
-            foreach (var c in routines.ToArray()) if (!c.done) { if (c.owner.dead || !c.owner.gameObject.activeInHierarchy) c.done = true; else if (Ready(c)) Advance(c); }
-            routines.RemoveAll(c => c.done);
+            Resume(0);
             foreach (var m in Live()) if (Ok(m) && m.started) Send(m, "LateUpdate");
+            Resume(1);
             Input.down.Clear(); Input.up.Clear();
-            Flush();
+            Flush(); SceneManagement.SceneManager.Open();
         }
-        static bool Ready(Coroutine c) => c.wait != null ? c.wait.done : c.cond != null ? c.cond() : Time.time >= c.until - 1e-4f;
+        static void Resume(int phase)
+        {
+            foreach (var c in routines.ToArray()) if (!c.done) { if (c.owner.dead || !c.owner.gameObject.activeInHierarchy) c.done = true; else if (c.phase == phase && Ready(c)) Advance(c); }
+            routines.RemoveAll(c => c.done);
+        }
+        // Після yield return null корутина йде далі аж у наступному кадрі, навіть якщо почалася в цьому.
+        static bool Ready(Coroutine c) => c.phase > 0 || Time.frameCount > c.frame && (c.wait != null ? c.wait.done : c.cond != null ? c.cond() : Time.time >= c.until - 1e-4f && Time.unscaledTime >= c.real - 1e-4f);
         internal static void Advance(Coroutine c)
         {
-            c.wait = null; c.cond = null; c.until = 0;
-            if (!c.e.MoveNext()) { c.done = true; return; }
+            c.wait = null; c.cond = null; c.until = c.real = 0; c.phase = 0; c.frame = Time.frameCount;
+            if (!c.e.MoveNext()) { c.done = true; foreach (var o in routines.ToArray()) if (!o.done && ReferenceEquals(o.wait, c)) Advance(o); return; } // хто на неї чекав, іде далі одразу
             switch (c.e.Current)
             {
                 case WaitForSeconds w: c.until = Time.time + w.s; break;
+                case WaitForSecondsRealtime w: c.real = Time.unscaledTime + w.s; break;
+                case WaitForEndOfFrame _: c.phase = 1; break;
+                case WaitForFixedUpdate _: c.phase = 2; break;
                 case Coroutine other: c.wait = other; break;
                 case WaitUntil u: c.cond = u.f; break;
+                case WaitWhile u: c.cond = () => !u.f(); break;
                 case IEnumerator inner: c.wait = c.owner.StartCoroutine(inner); break;
             }
         }
@@ -403,29 +450,32 @@ namespace UnityEngine
                 kill.Remove(k); Kill(k.Item1);
             }
         }
-        static void Kill(Object o)
+        static void Bye(MonoBehaviour m) { if (!m.awoken) return; if (Ok(m)) Send(m, "OnDisable"); Send(m, "OnDestroy"); }
+        internal static void Kill(Object o)
         {
             if (o is null || o.dead) return;
             if (o is GameObject g)
             {
                 foreach (Transform t in g.transform.kids.ToArray()) Kill(t.gameObject);
-                foreach (var m in g.comps.OfType<MonoBehaviour>().ToArray()) Send(m, "OnDestroy");
+                foreach (var m in g.comps.OfType<MonoBehaviour>().ToArray()) Bye(m);
                 foreach (var c in g.comps) c.dead = true;
                 g.transform.parent?.kids.Remove(g.transform); g.dead = true; objects.Remove(g);
             }
-            else if (o is Component c) { if (c is MonoBehaviour m) Send(m, "OnDestroy"); c.dead = true; c.gameObject.comps.Remove(c); }
+            else if (o is Component c) { if (c is MonoBehaviour m) Bye(m); c.dead = true; c.gameObject.comps.Remove(c); }
         }
-        internal static Object Clone(Object src, Vector3? p, Quaternion? r)
+        internal static Object Clone(Object src, Vector3? p, Quaternion? r, Transform parent)
         {
+            if (src == null) throw new ArgumentException("The Object you want to instantiate is null.");
             if (src is ScriptableObject) return (Object)typeof(object).GetMethod("MemberwiseClone", All).Invoke(src, null);
             var from = src as GameObject ?? ((Component)src).gameObject;
             var go = CloneGo(from, null, p, r); go.name = from.name + "(Clone)";
-            foreach (var m in go.comps.OfType<MonoBehaviour>().ToArray()) Wake(m);
+            if (parent != null) go.transform.SetParent(parent, p != null); // без позиції копія лишається там само відносно нового батька
+            if (go.activeInHierarchy) Turn(go, true);
             return src is GameObject ? go : go.comps[from.comps.IndexOf((Component)src)];
         }
         static GameObject CloneGo(GameObject from, Transform parent, Vector3? p, Quaternion? r)
         {
-            var go = new GameObject(from.name) { tag = from.tag };
+            var go = new GameObject(from.name) { tag = from.tag, activeSelf = from.activeSelf };
             var map = new Dictionary<object, object> { [from] = go, [from.transform] = go.transform };
             go.transform.localPosition = from.transform.localPosition; go.transform.localRotation = from.transform.localRotation; go.transform.localScale = from.transform.localScale;
             if (parent is null) { go.transform.position = p ?? from.transform.position; go.transform.rotation = r ?? from.transform.rotation; }
@@ -473,8 +523,36 @@ namespace UnityEngine
             }
             throw new Exception("У " + c.GetType().Name + " немає поля " + field);
         }
+        /// Скільки разів відкривали сцену.
+        public static int Loads => SceneManagement.SceneManager.loads;
         public static int Count(string name) => objects.Count(o => !o.dead && o.name.StartsWith(name));
     }
+}
+
+namespace UnityEngine.SceneManagement
+{
+    public struct Scene { public string name { get; internal set; } public int buildIndex { get; internal set; } }
+    public static class SceneManager
+    {
+        static Scene now, next; static bool wait;
+        internal static int loads;
+        internal static void Reset() { now = new Scene { name = "SampleScene" }; wait = false; loads = 0; }
+        public static Scene GetActiveScene() => now;
+        public static void LoadScene(string name) { next = new Scene { name = name, buildIndex = name == now.name ? now.buildIndex : 0 }; wait = true; }
+        public static void LoadScene(int index) { next = new Scene { name = index == now.buildIndex ? now.name : "Сцена " + index, buildIndex = index }; wait = true; }
+        // Нова сцена відкривається наприкінці кадру: старі об'єкти зникають, крім тих, кого попросили лишити.
+        internal static void Open()
+        {
+            if (!wait) return; wait = false; loads++; now = next;
+            foreach (var g in System.Linq.Enumerable.ToArray(Sim.objects)) if (!g.keep && g.transform.parent == null) Sim.Kill(g);
+        }
+    }
+}
+
+namespace TMPro
+{
+    public class TMP_Text : UnityEngine.Behaviour { public string text { get; set; } = ""; public float fontSize { get; set; } = 36; public UnityEngine.Color color { get; set; } = UnityEngine.Color.white; public void SetText(string s) => text = s; }
+    public class TextMeshProUGUI : TMP_Text { } public class TextMeshPro : TMP_Text { }
 }
 
 namespace UnityEngine.Events

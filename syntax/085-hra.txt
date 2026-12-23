@@ -1,0 +1,110 @@
+== Скрипт і рух
+У Unity гра складається з об'єктів, а поведінку їм дають скрипти. Скрипт це клас: `Start` спрацьовує раз на початку, `Update` щокадру. Публічне поле видно в інспекторі, і його можна крутити без коду.
+Де стоїть об'єкт, каже `transform.position`. Це `Vector3`: три числа, x праворуч, y вгору, z уперед.
+--- code
+using UnityEngine;
+
+public class Leaf : MonoBehaviour
+{
+    public float speed = 1f;
+
+    void Start()
+    {
+        Debug.Log("листок відірвався");
+        transform.position = new Vector3(3, 8, 0);
+    }
+
+    void Update()
+    {
+        Vector3 p = transform.position;             // копія
+        p.y = Mathf.Max(0, p.y - speed * Time.deltaTime);
+        transform.position = p;                     // кладемо назад
+    }
+}
+---
+Комп'ютери малюють різну кількість кадрів за секунду. `Time.deltaTime` це тривалість кадру: помнож на неї швидкість, і рух усюди буде однаковий.
+Щоб спрацювало в самій Unity: назви файл так само, як клас (`Leaf.cs`), і перетягни його на об'єкт.
+
+== Клавіші й камера
+`Input.GetAxisRaw("Horizontal")` дає -1, 0 або 1 для стрілок і клавіш A та D, `"Vertical"` те саме для W і S. `Mathf.Clamp(x, a, b)` не випускає число за межі.
+--- code
+using UnityEngine;
+
+public class Lift : MonoBehaviour
+{
+    void Update()
+    {
+        float dir = Input.GetAxisRaw("Vertical");
+        float y = Mathf.Clamp(transform.position.y + dir * Time.deltaTime, 0f, 3f);
+        transform.position = new Vector3(0, y, 0);
+    }
+}
+---
+`LateUpdate` теж спрацьовує щокадру, але після всіх `Update`. Туди кладуть те, що має йти слідом: камеру, тінь, напис над головою.
+--- code
+using UnityEngine;
+
+public class Shadow : MonoBehaviour
+{
+    public Transform owner;
+
+    void LateUpdate()
+    {
+        if (owner == null) return;
+        transform.position = new Vector3(owner.position.x, 0, owner.position.z);
+    }
+}
+
+== Випадковість
+`Random.Range` з цілими числами бере нижню межу, але не верхню: `Random.Range(1, 7)` це кубик, від 1 до 6. З дробовими (`0f, 1f`) входять обидві.
+--- code
+using UnityEngine;
+
+public class Cloud : MonoBehaviour
+{
+    void Start()
+    {
+        float x = Random.Range(-10f, 10f);
+        int drops = Random.Range(1, 7);
+        transform.position = new Vector3(x, 12, 0);
+        Debug.Log(drops >= 1 && drops <= 6);
+    }
+}
+
+== Рахунок і рекорд
+Напис на екрані це TextMeshPro: на об'єкті лежить компонент, а скрипт міняє його `text`. `PlayerPrefs` зберігає числа й рядки між запусками гри: у кожного запису є ключ.
+--- code
+using UnityEngine;
+using TMPro;
+
+public class NameTag : MonoBehaviour
+{
+    public TMP_Text label;
+
+    void Start()
+    {
+        string hero = PlayerPrefs.GetString("hero", "без імені");
+        label.text = "Грає " + hero;
+    }
+    public void Rename(string hero)
+    {
+        PlayerPrefs.SetString("hero", hero);
+        PlayerPrefs.Save();
+    }
+}
+---
+`PlayerPrefs` годиться для рекордів і налаштувань. Великі збереження кладуть у файл.
+
+== Сцени
+Меню, рівень, титри: усе це сцени. Нова сцена прибирає всі об'єкти старої. Щоб сцену можна було відкрити, додай її в `File → Build Profiles`.
+--- code
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public class Exit : MonoBehaviour
+{
+    void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.M)) SceneManager.LoadScene("Меню");
+    }
+}

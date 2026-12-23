@@ -1,5 +1,5 @@
 == Рух і Update
-Скрипт це клас від `MonoBehaviour`. `Start` спрацьовує раз на початку, `Update` щокадру. `Time.deltaTime` це час кадру: помнож на нього швидкість, і рух буде однаковий на будь-якому комп'ютері.
+Скрипт це клас від `MonoBehaviour`. `Awake` спрацьовує раз, щойно об'єкт з'явився, `Start` раз перед першим кадром, `Update` щокадру. `Time.deltaTime` це час кадру: помнож на нього швидкість, і рух буде однаковий на будь-якому комп'ютері.
 --- code
 using UnityEngine;
 
@@ -45,6 +45,8 @@ public class Horn : MonoBehaviour
     }
 }
 ---
+Клас `Input` це давня система вводу, і тут вона всюди, бо найпростіша. У новому проєкті Unity 6 може бути ввімкнена лише нова, Input System, і тоді `Input.GetKey` кидає помилку. Увімкни обидві: `Edit → Project Settings → Player → Active Input Handling → Both`. У новій системі те саме пишуть так: `Keyboard.current.spaceKey.wasPressedThisFrame`, з `using UnityEngine.InputSystem;`.
+
 Фізичний поштовх дає `Rigidbody`: `body.AddForce(Vector3.up * 5f, ForceMode.Impulse)`. Швидкість часу лежить у `Time.timeScale`: 0 це пауза, 1 звичайно.
 
 == Час і таймери
@@ -89,6 +91,9 @@ public class Smoke : MonoBehaviour
 }
 ---
 Знайти об'єкти за тегом: `GameObject.FindGameObjectsWithTag("Tree")`, вийде масив. Відстань між точками: `Vector3.Distance(a, b)`.
+Щоб спрацювало в Unity:
+- кожному скрипту свій файл, названий так само, як клас. Тут вони лежать разом лише для зручності
+- чи об'єкт іще живий, перевіряй через `== null` або `if (obj)`. Записи `?.`, `??` та `is null` знищеного об'єкта не помічають, і гра падає з `MissingReferenceException`
 
 == Зіткнення
 Unity сама викликає ці методи. `other` це той, хто торкнувся. Тег перевіряють через `CompareTag`.
@@ -111,9 +116,14 @@ public class DoorBell : MonoBehaviour
         if (other.CompareTag("Guest")) guests--;
     }
 }
+---
+Щоб спрацювало в Unity, а не лише тут:
+- `Collider` потрібен обом об'єктам, а `Rigidbody` хоча б одному
+- для `OnTrigger...` в одного з них увімкни `Is Trigger`, для `OnCollision...` вимкни в обох
+- у 2D усе своє: `Collider2D`, `Rigidbody2D`, `OnTriggerEnter2D(Collider2D other)`
 
 == Створення об'єктів
-`Instantiate(зразок, позиція, поворот)` створює копію префаба й повертає її. `Quaternion.identity` це «без повороту». `Destroy(obj, 3f)` знищить через 3 секунди, `SetActive(false)` лише сховає.
+`Instantiate(зразок, позиція, поворот)` створює копію префаба й повертає її. `Quaternion.identity` це «без повороту». `Destroy(obj, 3f)` знищить через 3 секунди, `SetActive(false)` лише сховає. Копія вимкненого префаба теж вимкнена. `Instantiate(зразок, батько)` одразу кладе копію всередину іншого об'єкта.
 --- code
 using UnityEngine;
 
@@ -147,6 +157,7 @@ public class Light : MonoBehaviour
     }
 }
 ---
+`StartCoroutine` повертає `Coroutine`: збережи її в полі, і `StopCoroutine(поле)` зупинить саме цю. Коли об'єкт вимикають, його корутини зупиняються назавжди.
 `Vector3.Lerp(a, b, t)` дає точку між `a` і `b`: 0 це початок, 1 кінець, 0.5 середина.
 
 == Події та дані

@@ -174,13 +174,13 @@ var c = new Cooldown { Duration = 0 }; Console.WriteLine(c.Fire()); Console.Writ
 
 ### zbroia | Weapon Constructor
 need: конструктор
-Клас `Weapon` з полями `Name` і `Damage`, які задає конструктор `Weapon(string name, int damage)`. Від'ємний урон конструктор перетворює на 0. Метод `Describe()` повертає рядок, як у прикладі.
+Клас `Weapon` з полями `Name` і `Damage`, які задає конструктор `Weapon(string name, int damage)`. Від'ємну шкоду конструктор перетворює на 0. Метод `Describe()` повертає рядок, як у прикладі.
 --- main
 Console.WriteLine(new Weapon("Жало", 12).Describe());
 Console.WriteLine(new Weapon("Пір'їна", -5).Describe());
 --- out
-Жало (урон 12)
-Пір'їна (урон 0)
+Жало (шкода 12)
+Пір'їна (шкода 0)
 --- start
 class Weapon
 {
@@ -194,7 +194,7 @@ class Weapon
     public Weapon(string name, int damage)
     {
         записати назву
-        записати урон, але не менше 0
+        записати шкоду, але не менше 0
     }
     public string Describe() => $"...";
 }
@@ -210,7 +210,7 @@ class Weapon
         Damage = Math.Max(0, damage);
     }
 
-    public string Describe() => $"{Name} (урон {Damage})";
+    public string Describe() => $"{Name} (шкода {Damage})";
 }
 --- tests
 var w = new Weapon("Меч", 1); w.Damage += 4; Console.WriteLine(w.Describe()); Console.WriteLine(w.Name);
@@ -263,11 +263,11 @@ need: readonly, конструктор
 var g = new Grid(5, 3);
 Console.WriteLine($"{g.Width}x{g.Height}");
 Console.WriteLine(g.Inside(4, 2) + " " + g.Inside(5, 0));
-Console.WriteLine(g.Index(2, 1));
+Console.WriteLine(g.Index(3, 1));
 --- out
 5x3
 True False
-7
+8
 --- start
 class Grid
 {
@@ -302,6 +302,9 @@ class Grid
 var g = new Grid(1, 1); Console.WriteLine(g.Inside(0, 0) + " " + g.Inside(-1, 0) + " " + g.Inside(0, 1) + " " + g.Index(0, 0));
 ===
 var g = new Grid(10, 10); Console.WriteLine(g.Index(9, 9) + " " + g.Inside(9, 10) + " " + g.Inside(3, -1));
+--- wrong
+- y * Width + x
++ x * Height + y
 
 == Властивості
 
@@ -397,6 +400,15 @@ class Temperature
 }
 --- tests
 var t = new Temperature { Fahrenheit = 212 }; Console.WriteLine(t.Celsius); t.Celsius = -40; Console.WriteLine(t.Fahrenheit);
+===
+Console.WriteLine("полів усередині: " + typeof(Temperature).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).Length);
+--- wrong
+class Temperature
+{
+    double c, f;
+    public double Celsius { get { return c; } set { c = value; f = c * 9 / 5 + 32; } }
+    public double Fahrenheit { get { return f; } set { f = value; c = (f - 32) * 5 / 9; } }
+}
 
 ### riven | Auto Level Up
 need: властивість
@@ -476,10 +488,10 @@ class Enemy
 --- hint
 class Enemy
 {
-    public static int Count { get; private set; }   // одне на всіх
-    public int Id { get; }                          // своє в кожного
+    Count: одне на всіх, тобто static
+    Id: своє в кожного
 
-    public Enemy() { збільшити Count, взяти його собі як Id }
+    конструктор: порахувати себе й узяти номер
 }
 --- sol
 class Enemy
@@ -516,11 +528,10 @@ class Bank
 --- hint
 class Bank
 {
-    public static Bank Instance { get; } = єдиний об'єкт;
-    public int Gold { get; private set; }
-
-    private Bank() { }
-    public void Add(int n) { ... }
+    статична властивість Instance: одразу зберігає єдиний об'єкт
+    властивість Gold: ззовні лише читається
+    конструктор, закритий для всіх інших
+    метод Add
 }
 --- sol
 class Bank
@@ -812,6 +823,12 @@ class Chain
 var c = new Chain(); Console.WriteLine(c); Console.WriteLine(c.Remove(1)); c.Reverse(); c.Add(5); c.Reverse(); Console.WriteLine(c); Console.WriteLine(c.Remove(5) + " " + c);
 ===
 var c = new Chain(); foreach (int x in new[] { 1, 1, 2, 1 }) c.Add(x); c.Remove(1); Console.WriteLine(c); c.Reverse(); c.Add(9); Console.WriteLine(c); c.Remove(9); c.Add(7); Console.WriteLine(c);
+===
+HashSet<object> Nodes(object o) { var seen = new HashSet<object>(ReferenceEqualityComparer.Instance); void Go(object x) { foreach (var f in x.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)) if (f.GetValue(x) is { } v && !v.GetType().IsValueType && seen.Add(v)) Go(v); } Go(o); return seen; }
+var c = new Chain(); for (int i = 0; i < 5; i++) c.Add(i); var before = Nodes(c); c.Reverse(); Console.WriteLine(c); Console.WriteLine(Nodes(c).IsSubsetOf(before) ? "вузли ті самі" : "з'явилися нові вузли");
+--- wrong
+- prev = head;
++ prev = new Node { Value = head.Value, Next = prev };
 
 ### invent-1 | Project: Inventory, Step 1
 tag: проєкт
@@ -916,6 +933,11 @@ class Inventory
 var i = new Inventory(0); Console.WriteLine(i.Add("а", 1) + " " + i);
 ===
 var i = new Inventory(3); i.Add("а", 1); i.Add("б", 2); i.Add("в", 3); Console.WriteLine(i.Add("б", 8) + " " + i.Add("г", 1) + " " + i);
+===
+var i = new Inventory(2); Console.WriteLine(i.Add("а", 1) + " " + i.Add("б", 1) + " " + i.Add("а", 1));
+--- wrong
+- slots.Add(new Slot(item, count));
++ slots.Add(new Slot(item, count)); return slots.Count == 0;
 
 ### invent-2 | Project: Inventory, Step 2
 tag: проєкт
@@ -1148,3 +1170,8 @@ var i = new Inventory(2); Console.WriteLine(i.Add("а", 10) + " " + i.Add("б", 
 var i = new Inventory(4); i.Add("а", 25); Console.WriteLine(i.Remove("а", 26) + " " + i); Console.WriteLine(i.Remove("а", 25) + " " + i + " " + i.Free);
 ===
 var i = new Inventory(4); i.Add("а", 12); i.Add("б", 5); i.Add("а", 9); Console.WriteLine(i); i.Remove("а", 3); Console.WriteLine(i);
+===
+var i = new Inventory(3); i.Add("а", 1); i.Add("б", 2); i.Swap(0, 1); i.Swap(0, 9); Console.WriteLine(i);
+--- wrong
+- slots[a] = slots[b];
+- slots[b] = t;

@@ -1,5 +1,46 @@
 # Наслідування та інтерфейси
 
+== Згадати старе
+
+### z-slidy | Fresh Tracks
+need: HashSet
+Мураха стоїть у клітинці (0, 0) і йде за командами з одного рядка: `U` угору, `D` вниз, `L` ліворуч, `R` праворуч. Виведи, у скількох різних клітинках вона побувала, рахуючи й першу.
+Згадай `HashSet` і кортежі.
+--- in
+RRLLU
+--- out
+4
+--- hint
+де мураха зараз: x і y
+множина відвіданих клітинок, перша вже там
+foreach (команда)
+{
+    змінити x або y
+    додати клітинку в множину
+}
+вивести розмір множини
+--- sol
+int x = 0, y = 0;
+var seen = new HashSet<(int, int)> { (0, 0) };
+foreach (char c in Console.ReadLine())
+{
+    if (c == 'U') y++;
+    if (c == 'D') y--;
+    if (c == 'L') x--;
+    if (c == 'R') x++;
+    seen.Add((x, y));
+}
+Console.WriteLine(seen.Count);
+--- tests
+UUUU
+===
+URDLURDL
+===
+RDLLUURR
+--- wrong
+- { (0, 0) }
++ ()
+
 == virtual і override
 
 ### zvuky | Who Says What
@@ -107,7 +148,7 @@ Unit u = new Soldier("А"); Console.WriteLine(u.Hp + " " + (u is Soldier) + " " 
 
 ### base-metod | Armor over Damage
 need: override, base
-Клас `Enemy` з конструктором `Enemy(int hp)`, властивістю `Hp` і `virtual` методом `TakeDamage(int n)`, який знімає здоров'я не нижче 0. Клас `Armored : Enemy` з конструктором `Armored(int hp, int armor)`: він зменшує урон на броню (але не менше 0) і далі викликає батьківський метод через `base`.
+Клас `Enemy` з конструктором `Enemy(int hp)`, властивістю `Hp` і `virtual` методом `TakeDamage(int n)`, який знімає здоров'я не нижче 0. Клас `Armored : Enemy` з конструктором `Armored(int hp, int armor)`: він зменшує шкоду на броню (але не менше 0) і далі викликає батьківський метод через `base`.
 --- main
 Enemy a = new Enemy(20);
 Enemy b = new Armored(20, 3);
@@ -135,7 +176,7 @@ class Armored : Enemy
 {
     readonly int armor;
     public Armored(int hp, int armor) : base(hp) { ... }
-    public override void TakeDamage(int n) { base.TakeDamage(менший урон); }
+    public override void TakeDamage(int n) { base.TakeDamage(менша шкода); }
 }
 --- sol
 class Enemy
@@ -215,7 +256,7 @@ class Rect : Shape
 --- tests
 Console.WriteLine(typeof(Shape).IsAbstract + " " + new Rect(1, 1).Area() + " " + new Circle(0).Info());
 
-### zdibnosti | Abilities with Cooldown
+### zdibnosti | Abilities Cost Mana
 need: abstract, protected
 Абстрактний клас `Ability` з конструктором `Ability(int cost)`. Метод `Use(int mana)` повертає ману після використання: якщо мани не вистачає, виводить `Мало мани` і повертає її без змін; якщо вистачає, викликає `protected abstract` метод `Cast()` і повертає залишок.
 Класи `Fireball` (ціна 30, виводить `Вогняна куля`) і `Blink` (ціна 10, виводить `Стрибок`).
@@ -400,6 +441,11 @@ static class Actor
 }
 --- tests
 Console.WriteLine(new Wasp().Move() + " " + (new Ant() is IFlyable) + " " + Actor.Act(null));
+--- right
+- if (o is IFlyable f) return f.Fly();
+- if (o is IMovable m) return m.Move();
+- return "стоїть";
++ return o switch { IFlyable f => f.Fly(), IMovable m => m.Move(), _ => "стоїть" };
 
 ### icomparable | Sort My Players
 need: IComparable
@@ -654,3 +700,13 @@ class Game
 var g = new Game(); g.Add(new Cannon(10, 5)); g.Add(new Enemy(5, 10)); g.Add(new Enemy(9, 5)); g.Turn(); Console.WriteLine(g.Status); g.Turn(); Console.WriteLine(g.Status);
 ===
 var g = new Game(); Console.WriteLine(g.Status); var a = new Enemy(3, 10); var b = new Enemy(2, 10); g.Add(a); g.Add(b); g.Add(new Sniper(2, 4)); g.Turn(); Console.WriteLine($"{a.Hp} {b.Hp} {a.Distance} {b.Distance} {g.Status}"); g.Turn(); Console.WriteLine($"{a.Hp} {b.Hp} {g.Status}");
+===
+var g = new Game(); g.Add(new Sniper(3, 50)); var far = new Enemy(6, 10); g.Add(far); g.Turn(); Console.WriteLine($"{far.Hp} {far.Distance} {g.Status}"); for (int i = 0; i < 3; i++) g.Turn(); Console.WriteLine($"{far.Hp} {g.Status}");
+===
+var g = new Game(); g.Add(new Sniper(9, 10)); var near = new Enemy(4, 10); var next = new Enemy(6, 10); g.Add(near); g.Add(next); g.Turn(); Console.WriteLine($"{near.Hp} {next.Hp} {g.Status}"); g.Turn(); Console.WriteLine($"{near.Hp} {next.Hp} {g.Status}");
+--- wrong
+- e.IsAlive && CanReach(e.Distance) && (target
++ e.IsAlive && (target
+===
+- e.IsAlive && CanReach(e.Distance) && (target
++ CanReach(e.Distance) && (target

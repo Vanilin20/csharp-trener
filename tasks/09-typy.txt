@@ -58,10 +58,10 @@ static class AntText
 Console.WriteLine(string.Join(" ", Enum.GetValues<AntState>().Select(AntText.Describe)));
 
 ### svitlofor | Next Turn
+ban: switch
 need: enum
 Оголоси `enum Direction { North, East, South, West }` і `static class Compass` з методами `Right(Direction d)` (поворот на 90° праворуч) та `Opposite(Direction d)`.
 Спробуй без `switch`: `enum` можна перетворити на число і назад.
-ban: switch
 --- main
 Console.WriteLine(Compass.Right(Direction.North));
 Console.WriteLine(Compass.Right(Direction.West));
@@ -196,9 +196,9 @@ Vec v = new Vec(0.5, 0); v += new Vec(0.5, 1); v *= 4; Console.WriteLine(v); Con
 == Кортежі
 
 ### min-max | Two Answers at Once
-Напиши `static class Stats` з методом `MinMax(int[] a)`, що повертає кортеж `(int Min, int Max)`. Масив не порожній. Пройди його один раз.
-ban: Min, Max
+ban: .Min, .Max
 need: return
+Напиши `static class Stats` з методом `MinMax(int[] a)`, що повертає кортеж `(int Min, int Max)`. Масив не порожній. Пройди його один раз.
 --- main
 var r = Stats.MinMax(new[] { 4, -2, 9, 0 });
 Console.WriteLine(r.Item1);
@@ -239,6 +239,11 @@ static class Stats
 }
 --- tests
 var (a, b) = Stats.MinMax(new[] { -5, -9, -1 }); Console.WriteLine(a + " " + b);
+--- wrong
+static class Stats
+{
+    public static (int Min, int Max) MinMax(int[] a) { return (a.Min(), a.Max()); }
+}
 
 ### kliuch-kortezh | Tile World
 need: Dictionary
@@ -325,7 +330,7 @@ Console.WriteLine(new Item("а", 9).Discount(10).Price + " " + new Item("а", 9)
 ### pattern | Match the Event
 need: record, switch =>
 Оголоси записи `Hit(int Damage)`, `Heal(int Amount)` і `Message(string Text)`. Напиши `static class Log` з методом `Line(object e)`, який через вираз `switch` повертає:
-- для `Hit` з уроном 50 і більше: `КРИТ -N`
+- для `Hit` зі шкодою 50 і більше: `КРИТ -N`
 - для іншого `Hit`: `-N`
 - для `Heal`: `+N`
 - для `Message`: сам текст

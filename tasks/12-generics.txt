@@ -1,5 +1,51 @@
 # Узагальнення (generics)
 
+== Згадати старе
+
+### z-zona | Safe Zone
+need: struct
+Оголоси `struct Zone` з цілими `X`, `Y`, `Size` і конструктором `Zone(int x, int y, int size)`. Це квадрат, у якого кут стоїть у (`X`, `Y`).
+- `Contains(int x, int y)`: чи точка всередині; ліва й нижня межі входять, права й верхня ні
+- `Shift(int dx, int dy)` повертає нову зону, зсунуту на стільки; стара лишається на місці
+--- main
+var a = new Zone(0, 0, 3);
+Zone b = a.Shift(2, 0);
+Console.WriteLine(a.Contains(2, 2) + " " + a.Contains(3, 2));
+Console.WriteLine(b.Contains(4, 1) + " " + b.Contains(1, 1));
+Console.WriteLine(a.X + " " + b.X);
+--- out
+True False
+True False
+0 2
+--- start
+struct Zone
+{
+
+}
+--- hint
+struct Zone
+{
+    три поля чи властивості
+    конструктор
+    Contains: чотири порівняння через &&
+    Shift: return new Zone(...)
+}
+--- sol
+struct Zone
+{
+    public int X, Y, Size;
+
+    public Zone(int x, int y, int size) { X = x; Y = y; Size = size; }
+
+    public bool Contains(int x, int y) => x >= X && y >= Y && x < X + Size && y < Y + Size;
+    public Zone Shift(int dx, int dy) => new Zone(X + dx, Y + dy, Size);
+}
+--- tests
+var z = new Zone(-2, 5, 2); Console.WriteLine(z.Contains(-2, 5) + " " + z.Contains(-1, 7) + " " + z.Contains(-3, 5) + " " + z.Contains(-1, 4)); var copy = z; copy.X = 100; Console.WriteLine(z.X + " " + z.Shift(0, -5).Y);
+--- wrong
+- y < Y + Size
++ y <= Y + Size
+
 == Узагальнені методи
 
 ### vypadkovyi | Last of Anything
@@ -57,10 +103,9 @@ static class Arr
 --- hint
 public static T Largest<T>(List<T> items) where T : IComparable<T>
 {
-    T best = перший;
-    foreach (T x in items)
-        if (x.CompareTo(best) додатне) best = x;
-    return best;
+    запам'ятати перший
+    foreach (...)
+        якщо цей більший, запам'ятати його   // CompareTo каже, хто більший, знаком числа
 }
 --- sol
 static class Arr
@@ -134,7 +179,11 @@ class MyStack<T>
     }
 }
 --- tests
+var s = new MyStack<int>(); for (int i = 1; i <= 20; i++) s.Push(i); while (s.Count > 0) Console.Write(s.Pop() + " ");
+===
 var s = new MyStack<string>(); s.Push("а"); s.Push("б"); Console.WriteLine(s.Pop() + s.Pop() + s.Count); try { s.Pop(); } catch (InvalidOperationException) { Console.WriteLine("порожньо"); }
+--- wrong
+- for (int i = 0; i < Count; i++) bigger[i] = data[i];
 
 ### pul | Object Pool
 need: generic, where, new
@@ -342,9 +391,9 @@ var l = new List<int>(); l.Shuffle(new Random(1)); Console.WriteLine(l.Count);
 ### kupa | Priority Queue
 tag: олімп
 need: generic, where
-ban: PriorityQueue, SortedSet, SortedDictionary, Sort, OrderBy, Min
+ban: PriorityQueue, SortedSet, SortedDictionary, Sort, OrderBy, Min, Insert, BinarySearch
 Напиши `MinHeap<T> where T : IComparable<T>`: `Add(T item)`, `T Pop()` (завжди віддає найменший), `Count`.
-Прості рішення, що щоразу перебирають увесь список, не встигнуть: у тесті 100 000 елементів. Зроби двійкову купу: батько елемента `i` лежить за індексом `(i - 1) / 2` і завжди не більший за дітей.
+У тесті 100 000 елементів, тож щоразу перебирати весь список не вийде, а тримати його відсортованим тут не можна. Зроби двійкову купу: батько елемента `i` лежить за індексом `(i - 1) / 2` і завжди не більший за дітей.
 --- main
 var h = new MinHeap<int>();
 foreach (int x in new[] { 5, 1, 4, 1, 3 }) h.Add(x);
@@ -405,3 +454,11 @@ class MinHeap<T> where T : IComparable<T>
 var h = new MinHeap<string>(); h.Add("б"); h.Add("а"); Console.WriteLine(h.Pop()); h.Add("в"); Console.WriteLine(h.Pop() + h.Pop() + h.Count);
 ===
 var h = new MinHeap<int>(); long x = 1; for (int i = 0; i < 100000; i++) { x = x * 48271 % 2147483647; h.Add((int)x); } int prev = -1, bad = 0; long sum = 0; while (h.Count > 0) { int v = h.Pop(); if (v < prev) bad++; prev = v; sum += v % 1000; } Console.WriteLine(bad + " " + sum);
+--- wrong
+class MinHeap<T> where T : IComparable<T>
+{
+    readonly List<T> a = new List<T>();
+    public int Count => a.Count;
+    public void Add(T item) { int i = a.BinarySearch(item, Comparer<T>.Create((x, y) => y.CompareTo(x))); a.Insert(i < 0 ? ~i : i, item); }
+    public T Pop() { T t = a[a.Count - 1]; a.RemoveAt(a.Count - 1); return t; }
+}

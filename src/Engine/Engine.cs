@@ -67,9 +67,9 @@ public static partial class Engine
             r.Status = "compile"; r.Problems.Add(new Problem { Id = "CS5001", Text = "CS5001: Program does not contain a static 'Main' method suitable for an entry point" }); return r;
         }
 
-        var own = Rules.Own(root, harness);
-        foreach (var n in q.Need) if (!Rules.Has(own, n)) r.Problems.Add(new Problem { Id = "need", Text = "За умовою тут треба використати: " + n + "." });
-        foreach (var n in q.Ban) if (Rules.Has(own, n)) r.Problems.Add(new Problem { Id = "ban", Text = "За умовою тут не можна брати: " + n + "." });
+        var own = Rules.Own(root, harness); SemanticModel sm = null; SemanticModel Model() => sm ??= comp.ReplaceSyntaxTree(trees[0], user).GetSemanticModel(user);
+        foreach (var n in q.Need) if (!Rules.Has(own, n, Model)) r.Problems.Add(new Problem { Id = "need", Text = "За умовою тут треба використати: " + n + "." });
+        foreach (var n in q.Ban) if (Rules.Has(own, n, Model)) r.Problems.Add(new Problem { Id = "ban", Text = "За умовою тут не можна брати: " + n + "." });
 
         byte[] bytes = pe.ToArray(), marks = pdb.ToArray();
         for (int i = 0; i < q.Tests.Length; i++)
@@ -105,6 +105,7 @@ public static partial class Engine
                 else if (await Task.WhenAny(task, Task.Delay((int)ms)) != task) throw new Support.LimitException("час вийшов");
                 await task; back = task is Task<int> n ? n.Result : null;
             }
+            if (!q.Live && Support.Guard.Late) throw new Support.LimitException("час вийшов"); // Thread.Sleep перевірити посередині нема де
             res.Code = back is int code ? code : Environment.ExitCode;
         }
         catch (Exception e) { var x = Explain.Inner(e); if (x is Support.ExitException) res.Code = Environment.ExitCode; else { res.Error = Explain.Runtime(x); res.Code = -532462766; } }

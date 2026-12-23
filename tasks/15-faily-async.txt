@@ -1,5 +1,50 @@
 # Файли, JSON, async
 
+== Згадати старе
+
+### z-vgadai | Guess the Number
+need: do, ?:
+Перше число загадане, далі йдуть здогадки, кожна з нового рядка. Після хибної виводь `більше`, якщо загадане більше за неї, або `менше`. Коли вгадали, виведи `За N спроб`, де N кількість здогадок.
+Читай здогадки через `do while`, а слово вибирай через `? :`.
+--- in
+7
+5
+9
+7
+--- out
+більше
+менше
+За 3 спроб
+--- hint
+int загадане = ..., здогадка, спроби = 0;
+do
+{
+    прочитати здогадку, порахувати
+    if (хибна) вивести (умова ? "..." : "...")
+} while (не вгадали);
+вивести спроби
+--- sol
+int secret = int.Parse(Console.ReadLine()), guess, tries = 0;
+do
+{
+    guess = int.Parse(Console.ReadLine());
+    tries++;
+    if (guess != secret) Console.WriteLine(secret > guess ? "більше" : "менше");
+} while (guess != secret);
+Console.WriteLine($"За {tries} спроб");
+--- tests
+1
+1
+===
+50
+100
+1
+75
+50
+--- wrong
+- secret > guess
++ secret < guess
+
 == Файли
 
 ### zapys | Journal
@@ -121,12 +166,26 @@ Console.WriteLine(sum);
 100
 ===
 0
+--- wrong
+using System;
+
+int n = int.Parse(Console.ReadLine());
+var w = new StreamWriter("nums.txt");
+for (int i = 1; i <= n; i++) w.WriteLine(i);
+w.Close();
+int sum = 0;
+var r = new StreamReader("nums.txt");
+string line;
+while ((line = r.ReadLine()) != null) sum += int.Parse(line);
+r.Close();
+Console.WriteLine(sum);
 
 == JSON
 
 ### json-zapys | Save Game
 need: JsonSerializer
 Клас `SaveData` з властивостями `Name`, `Level`, `Items` (`List<string>`). `static class SaveSystem` з методами `string ToJson(SaveData d)` і `SaveData FromJson(string json)` на `System.Text.Json`.
+У Unity замість нього беруть `JsonUtility`: він пише публічні поля, а не властивості.
 --- main
 var d = new SaveData { Name = "Murko", Level = 4, Items = new List<string> { "sword", "map" } };
 string json = SaveSystem.ToJson(d);
@@ -326,13 +385,13 @@ IEnumerable<int> Once() { Console.Write("старт "); yield return 1; yield re
 
 ### async-1 | Load Level
 need: async, await
-Напиши `static class Level` з методом `async Task<string> LoadAsync(string name)`: він виводить `Вантажу NAME`, чекає 50 мс через `Task.Delay` і повертає `NAME готовий`.
+Напиши `static class Level` з методом `async Task<string> LoadAsync(string name)`: він виводить `Вантажу NAME`, чекає 50 мс через `Task.Delay` і повертає `Готово: NAME`.
 --- main
 string r = await Level.LoadAsync("Печера");
 Console.WriteLine(r);
 --- out
 Вантажу Печера
-Печера готовий
+Готово: Печера
 --- start
 static class Level
 {
@@ -352,7 +411,7 @@ static class Level
     {
         Console.WriteLine($"Вантажу {name}");
         await Task.Delay(50);
-        return $"{name} готовий";
+        return $"Готово: {name}";
     }
 }
 --- tests
@@ -467,13 +526,13 @@ async Task<string> Flaky()
     await Task.Delay(1);
     n++;
     if (n < 3) throw new Exception("немає мережі");
-    return $"вдалося з {n} спроби";
+    return $"вдалося, спроба {n}";
 }
 Console.WriteLine(await Net.RetryAsync(Flaky, 5, 10));
 --- out
 Пауза 10
 Пауза 20
-вдалося з 3 спроби
+вдалося, спроба 3
 --- start
 static class Net
 {
@@ -516,3 +575,9 @@ async Task<int> Bad() { await Task.Delay(1); throw new InvalidOperationException
 Task<int> Now() => throw new ArgumentException("одразу"); try { await Net.RetryAsync(Now, 1, 5); } catch (ArgumentException e) { Console.WriteLine(e.Message); }
 ===
 Console.WriteLine(await Net.RetryAsync(() => Task.FromResult(7), 1, 1000));
+===
+var w = System.Diagnostics.Stopwatch.StartNew(); async Task<int> Bad() { await Task.Yield(); throw new Exception("ні"); } try { await Net.RetryAsync(Bad, 3, 60); } catch (Exception) { } Console.WriteLine(w.ElapsedMilliseconds >= 160 ? "чекав, як просили" : "не чекав");
+--- wrong
+- await Task.Delay(delayMs);
+===
+- delayMs *= 2;

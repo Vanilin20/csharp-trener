@@ -165,6 +165,15 @@ Console.WriteLine(res == "" ? "немає" : res);
 1 2
 ===
 4 8 6 10 2
+===
+-1 -2
+===
+-5 -4 -4
+--- wrong
+- double sum
++ int sum
+- double avg
++ int avg
 
 == Змінити масив
 
@@ -193,6 +202,9 @@ Console.WriteLine(string.Join(" ", a));
 5 6
 ===
 9 8 7 6 5
+--- right
+- string[] a
++ var a
 
 ### sortuvannia | Your Own Sort
 ban: Sort, OrderBy, Order

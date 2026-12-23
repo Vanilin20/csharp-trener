@@ -12,6 +12,17 @@ Console.WriteLine(pets.Contains("кіт"));
 foreach (string p in pets) Console.WriteLine(p);
 ---
 Під час `foreach` список міняти не можна. Коли треба видаляти на ходу, йдуть звичайним `for` з кінця до початку.
+---
+Читати рядки до слова «кінець» зручно прямо в умові: рядок спершу кладуть у змінну, а потім порівнюють.
+--- in
+хліб
+сир
+кінець
+--- code
+var list = new List<string>();
+string line;
+while ((line = Console.ReadLine()) != "кінець") list.Add(line);
+Console.WriteLine(list.Count);
 
 == Dictionary
 Пари «ключ і значення»: за ключем одразу знаходиться значення. Ключі не повторюються. Спершу тип ключа, потім тип значення.
@@ -53,3 +64,5 @@ st.Push("верхня");
 Console.WriteLine(st.Peek());
 Console.WriteLine(st.Pop());
 Console.WriteLine(st.Count);         // перед Pop перевіряй, чи не 0
+---
+Якщо в чергу треба класти одразу два числа, їх беруть у дужки: `new Queue<(int x, int y)>()`, а дістають так: `var (x, y) = q.Dequeue();`.
