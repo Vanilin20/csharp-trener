@@ -1,4 +1,4 @@
-# Після кожного push: перевіряє рушій і всі задачі, збирає апку й викладає на GitHub Pages.
+# Після кожного push: перевіряє рушій, усі задачі, апку в Chrome і віджет, збирає й викладає на GitHub Pages. Щось не так, і на сайті лишається попередня версія.
 name: pages
 on: { push: { branches: [main] }, workflow_dispatch: {} }
 permissions: { contents: read, pages: write, id-token: write }
@@ -19,6 +19,13 @@ jobs:
       - run: artifacts/bin/Verify/release/Verify --self
       - run: artifacts/bin/Verify/release/Verify tasks -o web/tasks.json
       - run: dotnet publish src/Runner -c Release -v q && node tools/build.mjs
+      - name: апка у справжньому Chrome (друга спроба, бо браузер на сервері часом запізнюється)
+        run: npm run test:app || npm run test:app
+      - name: правила віджета ті самі, що в апці
+        run: |
+          mkdir -p /tmp/w && node widget/look.mjs > /tmp/w/look.txt && node widget/look.mjs check > /tmp/w/check.txt
+          javac -encoding UTF-8 -d /tmp/w widget/java/io/github/vanilin20/trener/Days.java widget/java/io/github/vanilin20/trener/Scene.java widget/test/Check.java
+          java -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp /tmp/w io.github.vanilin20.trener.Check /tmp/w/look.txt /tmp/w/check.txt
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
       - id: d
