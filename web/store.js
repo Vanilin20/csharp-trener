@@ -1,9 +1,11 @@
+import { join3 } from './ink.js';
 // Уся пам'ять апки: словник записів { ключ: { v, at } }. Новіший запис перемагає, тому два пристрої легко звести докупи.
 //   sol:<uuid>   { task, code, at, day }   зарахований код (версії не затираються)
 //   draft:<task> текст чернетки            skip:<task> true
 //   start        id задачі                 settings { times:[...], theme }
 //   sandbox      { code }                  other:draft:<task>, other:sandbox { code, at } друга чернетка, коли змінили на двох пристроях
-//   board:<w|p>  { id: [x, y, поворот] }   ink:<w|p> малюнок маркером; w ноутбук, p телефон
+//   st:<task>    [x, y, поворот] наклейка на дошці, частками її ширини й висоти         ink малюнок маркером
+//   board:<w|p>, ink:<w|p> дві дошки старої версії, переносить oldBoard у web/ink.js
 
 export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const shiftDay = (day, n) => { const [y, m, d] = day.split('-').map(Number); return dayOf(new Date(y, m - 1, d + n, 12)); };
@@ -23,6 +25,7 @@ const LOOK = [
   [`draft:${ID}`, isCode], [`skip:${ID}`, v => v === true], [`other:(draft:${ID}|sandbox)`, v => isObj(v) && isCode(v.code)], ['sandbox', v => isObj(v) && isCode(v.code)],
   ['start', v => new RegExp(`^${ID}$`).test(v)],
   ['settings', v => isObj(v) && (v.times === undefined || Array.isArray(v.times) && v.times.length <= 6 && v.times.every(t => /^([01]\d|2[0-3]):[03]0$|^$/.test(t))) && (v.theme === undefined || /^\w{1,20}$/.test(v.theme))],
+  [`st:${ID}`, v => Array.isArray(v) && v.length === 3 && v.every(num)], ['ink', v => typeof v === 'string' && /^[\w;,.# -]{0,95000}$/.test(v)],
   ['board:[wp]', v => isObj(v) && Object.entries(v).every(([k, p]) => new RegExp(`^${ID}$`).test(k) && Array.isArray(p) && p.length === 3 && p.every(num))],
   ['ink:[wp]', v => typeof v === 'string' && /^[\w;,.# -]{0,95000}$/.test(v)],
 ].map(([k, f]) => [new RegExp(`^(?:${k})$`), f]);
@@ -81,10 +84,13 @@ export function daily(order, solved, skipped, startId) {
 /** Чернетка чи пісочниця: те, що пишуть просто зараз і що може розійтися на двох пристроях. */
 const draft = k => k === 'sandbox' || k.startsWith('draft:'), textOf = v => typeof v === 'string' ? v : v?.code;
 
+/** Записи, які спершу треба звести з чужими, а вже тоді віддавати. */
+export const shared = k => k === 'ink' || draft(k);
+
 export class Store {
   constructor(storage, key = 'trener') {
     this.storage = storage; this.key = key; this.listeners = []; this.onFull = null;
-    this.items = {}; this.dirty = new Set(); this.seq = 0; this.code = null; this.born = false; this.next = null; this.raw = null; this.stuck = false; this.read();
+    this.items = {}; this.dirty = new Set(); this.seq = 0; this.code = null; this.born = false; this.next = null; this.raw = null; this.stuck = false; this.ink0 = undefined; this.read(); // ink0: малюнок, який ми з сервером бачили востаннє
   }
   /** Підтягує те, що записала інша вкладка. У сховищі завжди лежить повний стан, тому воно головне, крім незаписаного через брак місця. */
   read() {
@@ -92,32 +98,33 @@ export class Store {
     try { d = JSON.parse(raw); } catch { try { this.storage.setItem(this.key + '-broken', raw); } catch { } }
     this.raw = raw; if (raw === null && had !== null && !this.stuck) { const gone = Object.keys(this.items); this.items = {}; this.dirty = new Set(); this.seq = 0; this.code = this.next = null; return gone; }
     if (!isObj(d)) return []; const changed = merge(this.items, d.items || {});
-    this.dirty = new Set([...(d.dirty || []), ...(this.stuck ? this.dirty : [])]); this.seq = d.seq || 0; this.code = d.code || null; this.next = d.next || null; this.born = d.born ?? !d.seq; return changed; // born: профілю на сервері ще немає
+    this.dirty = new Set([...(d.dirty || []), ...(this.stuck ? this.dirty : [])]); this.seq = d.seq || 0; this.code = d.code || null; this.next = d.next || null; this.born = d.born ?? !d.seq; this.ink0 = d.ink0; return changed; // born: профілю на сервері ще немає
   }
   pull() { const c = this.read(); if (c.length) this.emit(c, false); return c; }
   save() {
-    const raw = JSON.stringify({ items: this.items, dirty: [...this.dirty], seq: this.seq, code: this.code, born: this.born, next: this.next || undefined });
+    const raw = JSON.stringify({ items: this.items, dirty: [...this.dirty], seq: this.seq, code: this.code, born: this.born, next: this.next || undefined, ink0: this.ink0 });
     try { this.storage.setItem(this.key, raw); this.raw = raw; this.stuck = false; } catch (e) { console.warn(e); if (!this.stuck) { this.stuck = true; this.onFull?.(); } }
   }
   get(k) { return this.items[k]?.v; }
   set(k, v) {
     const c = this.read().filter(x => x !== k); this.put(k, v); this.save(); if (c.length) this.emit(c, false); this.emit([k], true);
   }
-  put(k, v) { this.items[k] = { v, at: Math.max(Date.now(), (this.items[k]?.at || 0) + 1) }; this.dirty.add(k); }
+  put(k, v) { if (k === 'ink' && !this.dirty.has(k)) this.ink0 = this.get(k) || ''; this.items[k] = { v, at: Math.max(Date.now(), (this.items[k]?.at || 0) + 1) }; this.dirty.add(k); }
   /** Записи з іншого пристрою. Якщо чернетку встигли змінити й тут, і там, лишаються обидві: новіша на місці, друга поруч. */
   accept(incoming, strict = false) {
     const c = new Set(this.read()), inc = sane(incoming, strict), spare = [];
     for (const [k, e] of Object.entries(inc)) {
-      const mine = this.items[k]; if (!draft(k) || !this.dirty.has(k) || !mine) continue; const a = textOf(mine.v), b = textOf(e.v); if (!a || !b || sameCode(a, b)) continue;
+      const mine = this.items[k]; if (k === 'ink' && mine && this.dirty.has(k)) { const v = join3(this.ink0 || '', mine.v || '', e.v || ''); this.ink0 = e.v || ''; if (v !== ((newer(e, mine) ? e : mine).v || '')) spare.push([k, v]); continue; }
+      if (!draft(k) || !this.dirty.has(k) || !mine) continue; const a = textOf(mine.v), b = textOf(e.v); if (!a || !b || sameCode(a, b)) continue;
       spare.push(['other:' + k, newer(e, mine) ? { code: a, at: mine.at } : { code: b, at: e.at }]);
     }
     for (const k of merge(this.items, inc)) { this.dirty.delete(k); c.add(k); } for (const [k, v] of spare) { this.put(k, v); c.add(k); }
     this.save(); if (c.size) this.emit([...c], false); return [...c];
   }
   /** Сервер прийняв зміни. Те, що встигли змінити ще раз, лишається в черзі. */
-  sent(changes, seq) { this.read(); for (const c of changes) if (this.items[c.k]?.at === c.at) this.dirty.delete(c.k); if (seq != null) this.seq = seq; this.save(); }
+  sent(changes, seq) { this.read(); for (const c of changes) { if (c.k === 'ink') this.ink0 = c.v || ''; if (this.items[c.k]?.at === c.at) this.dirty.delete(c.k); } if (seq != null) this.seq = seq; this.save(); }
   /** Інший код пристрою: усе своє піде туди. */
-  useCode(code, born = false) { this.read(); this.code = code; this.born = born; this.next = null; this.seq = 0; this.dirty = new Set(Object.keys(this.items)); this.save(); }
+  useCode(code, born = false) { this.read(); this.code = code; this.born = born; this.next = null; this.seq = 0; this.ink0 = ''; this.dirty = new Set(Object.keys(this.items)); this.save(); }
   on(f) { this.listeners.push(f); }
   emit(keys, local) { for (const f of this.listeners) f(keys, local); }
   addSolution(task, code) {
@@ -128,6 +135,8 @@ export class Store {
   exportText() { return JSON.stringify({ trener: 1, items: this.items }, null, 1); }
   importText(text) {
     const d = JSON.parse(text); if (!isObj(d) || d.trener !== 1 || !isObj(d.items)) throw new Error('Це не копія тренажера');
-    const c = this.accept(d.items, true); for (const k of c) this.dirty.add(k); this.save(); return c.length;
+    return this.adopt(d.items);
   }
+  /** Записи не із сервера: їх ще треба туди віддати. */
+  adopt(items) { const c = this.accept(items, true); for (const k of c) this.dirty.add(k); this.save(); return c.length; }
 }

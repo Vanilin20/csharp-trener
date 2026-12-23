@@ -1,22 +1,22 @@
 // Головна: маркерна дошка. На ній малюють, на неї клеять зароблені наклейки, які самі вибрали. Поруч аркуш дня.
-import { $, $$, esc, wide, calm, wait, fit, days, cat } from './ui.js';
+// Дошка одна на всіх пристроях: поле 4 на 3, у ньому все на тих самих місцях, лише більше чи менше.
+import { $, $$, esc, calm, wait, fit, days, cat } from './ui.js';
 import { sticker, hash } from './stickers.js';
-import { Ink, FIRST } from './ink.js';
+import { Ink, join3 } from './ink.js';
 import { paw } from './field.js';
 
 const MARKERS = ['Звичайний маркер', 'Яскравий маркер', 'Синій маркер'], PAD = '<svg viewBox="0 0 44 40" aria-hidden="true"><path d="M7 9l27-4 3 25-27 4z" fill="#dfe6e8" stroke="#7d8b91" stroke-width="1.200"/><path d="M5 7h29v20l-6 6H5z" fill="#fff" stroke="#7d8b91" stroke-width="1.200"/><path d="M28 33v-6h6z" fill="#c3ced2" stroke="#7d8b91" stroke-width="1.200" stroke-linejoin="round"/><circle cx="13" cy="14.500" r="4.200" fill="#ff8a2b"/><rect x="21" y="10.500" width="8.500" height="8" rx="2" fill="#1f7a72" transform="rotate(8 25 14)"/><path d="M9 27l4.500-6.500L18 27z" fill="#e0457b"/></svg>'.replace(/(\.\d)00/g, '$1');
 
-/** app: { task(id), solved() → id від давніх до нових, today() → { id, n, done, streak, lives, total, all, week }, open(id), look(id, extra), sheet, toast, get(k), set(k, v) } */
+/** app: { task(id), solved() → id від давніх до нових, today() → { id, n, done, streak, lives, total, all, week }, open(id), look(id, extra), sheet, toast, get(k), set(k, v), keys() } */
 export function createBoard(app) {
   const home = $('#home'), board = $('#board'), face = $('#face'), layer = $('#stick'), sheet = $('#sheet'), cage = $('#cat'), tray = $('#tray'), rub = $('#rub'), st = new Map();
-  let zone, k, top = 1, prize = null, won = null, placing = null, hush, now, tool = null; const seen = {};
-  const side = () => wide.matches ? 'w' : 'p', key = n => n + ':' + side();
+  let zone, k, top = 1, prize = null, won = null, placing = null, hush, now, tool = null, seen = null, late = false;
   /** Наклейки, які людина поклала на дошку: { id: [x, y, поворот] }. Решта чекають у колекції. */
-  const placed = () => app.get(key('board')) || {};
-  const keep = s => app.set(key('board'), { ...placed(), [s.id]: s.p.map(n => +n.toFixed(3)) });
+  const placed = () => Object.fromEntries(app.keys().filter(k => k.startsWith('st:') && app.get(k)).map(k => [k.slice(3), app.get(k)]));
+  const keep = s => app.set('st:' + s.id, s.p.map(n => +n.toFixed(4)));
   const q = cat($('canvas', cage), 'stand', { pad: .06 });
   const css = n => getComputedStyle(home).getPropertyValue(n).trim();
-  const ink = new Ink($('#ink'), { colors: () => ['--ink1', '--ink2', '--ink3'].map(css), changed: s => { seen.ink = s; app.set(key('ink'), s); }, full: () => app.toast('Дошка заповнена. Зітри щось, і буде місце.') });
+  const ink = new Ink($('#ink'), { colors: () => ['--ink1', '--ink2', '--ink3'].map(css), changed: s => { const now = app.get('ink') || ''; if (now !== seen) { s = join3(seen, s, now); ink.load(s, seen, now); } seen = s; app.set('ink', s); }, full: () => app.toast('Дошка заповнена. Зітри щось, і буде місце.') });
 
   // ---------- поличка: маркери, гумка, аркуш наклейок ----------
   tray.innerHTML = MARKERS.map((n, i) => `<button class="mk" data-tool="${i}" aria-pressed="false" aria-label="${n}" style="--m:var(--ink${i + 1})"><i></i></button>`).join('') + `<button class="rb" data-tool="e" aria-pressed="false" aria-label="Гумка"><i></i></button><button class="heap" aria-label="Мої наклейки">${PAD}</button>`;
@@ -33,7 +33,7 @@ export function createBoard(app) {
   function draw2(e) { // палець чи миша веде маркер; другий палець не заважає
     if (e.button || busy) return; const L = board.getBoundingClientRect(), at = m => [m.clientX - L.left, m.clientY - L.top], id = e.pointerId; e.preventDefault(); e.stopPropagation(); face.setPointerCapture(id); ink.begin(tool, ...at(e)); block(e, L);
     const move = m => { if (m.pointerId !== id) return; for (const c of m.getCoalescedEvents?.() || []) ink.move(...at(c)); ink.move(...at(m)); block(m, L); };
-    const end = m => { if (m.pointerId !== id) return; for (const [n, f] of l) face.removeEventListener(n, f); busy = false; if (m.pointerType !== 'mouse') rub.hidden = true; ink.end(); }, l = [['pointermove', move], ['pointerup', end], ['pointercancel', end]]; busy = true; for (const [n, f] of l) face.addEventListener(n, f);
+    const end = m => { if (m.pointerId !== id) return; for (const [n, f] of l) face.removeEventListener(n, f); busy = false; if (m.pointerType !== 'mouse') rub.hidden = true; ink.end(); if (late) fresh(); }, l = [['pointermove', move], ['pointerup', end], ['pointercancel', end]]; busy = true; for (const [n, f] of l) face.addEventListener(n, f);
   }
   let busy = false; const block = (e, L = board.getBoundingClientRect()) => { rub.hidden = tool !== 'e'; if (tool === 'e') rub.style.transform = `translate(${e.clientX - L.left}px,${e.clientY - L.top}px) translate(-50%,-50%) rotate(-8deg)`; };
   face.addEventListener('pointermove', e => { if (tool === 'e' && !busy && e.pointerType === 'mouse') block(e); }); face.addEventListener('pointerleave', () => { if (!busy) rub.hidden = true; });
@@ -44,14 +44,13 @@ export function createBoard(app) {
     app.sheet('Мої наклейки', `<p>Натисни, щоб приклеїти на дошку або зняти.</p><ul class="album">${ids.map(id => { const t = app.task(id); return `<li><button data-id="${id}" aria-pressed="${!!on[id]}" aria-label="${esc(t.title)}"><i>${sticker(t)[1]}</i></button></li>`; }).join('')}</ul>`);
     for (const b of $$('.album button')) b.onclick = () => { const id = b.dataset.id, have = !!placed()[id]; have ? off(id) : on1(id); b.setAttribute('aria-pressed', !have); };
   }
-  function off(id) { const { [id]: _, ...rest } = placed(); app.set(key('board'), rest); st.get(id)?.el.remove(); st.delete(id); }
-  function on1(id) { if (placed()[id]) return; if (home.hidden || !zone) { app.set(key('board'), { ...placed(), [id]: random(id) }); return; } const s = make(id); label(s); layer.append(s.el); st.set(id, s); s.p = spot(s); s.el.style.zIndex = ++top; keep(s); put(s); }
+  function off(id) { app.set('st:' + id, null); st.get(id)?.el.remove(); st.delete(id); }
+  function on1(id) { if (placed()[id]) return; if (home.hidden || !zone) { app.set('st:' + id, random(id)); return; } const s = make(id); label(s); layer.append(s.el); st.set(id, s); s.p = spot(s); s.el.style.zIndex = ++top; keep(s); put(s); }
   const random = id => { const h = hash(id); return [.12 + h % 977 / 977 * .5, .15 + h % 859 / 859 * .6, h % 19 - 9]; };
 
   function measure() {
-    const L = board.getBoundingClientRect(), S = sheet.getBoundingClientRect(), w = wide.matches; zone = { w: w ? S.left - L.left : L.width, h: L.height };
-    k = w ? Math.min(1.35, Math.max(.72, Math.min(zone.w / 830, zone.h / 768))) : Math.max(.44, Math.min(zone.w / 390, zone.h / 440)) * .66;
-    board.style.setProperty('--zw', zone.w + 'px'); board.style.setProperty('--zh', zone.h + 'px'); ink.size(L.width, zone.h);
+    const h = board.clientHeight; zone = { w: h * 4 / 3, h }; k = Math.max(.4, zone.w * .00098);
+    board.style.setProperty('--zw', zone.w + 'px'); board.style.setProperty('--zh', h + 'px'); ink.size(zone.w, h);
   }
   const draw = s => { s.el.style.transform = `translate3d(${s.x}px,${s.y}px,0) translate(-50%,-50%) rotate(${s.r + (s.tilt || 0)}deg)`; };
   const put = s => { s.x = s.p[0] * zone.w; s.y = s.p[1] * zone.h; s.r = s.p[2]; s.el.style.width = s.w * k + 'px'; draw(s); };
@@ -61,14 +60,13 @@ export function createBoard(app) {
   const onCat = (x, y, m = 0) => { const b = catBox(); return x > b.l - m && x < b.r + m && y > b.t - m && y < b.b + m; };
   function gap(s, p) { let d = 1e9; for (const o of st.values()) if (o !== s && o.p) d = Math.min(d, Math.hypot((o.p[0] - p[0]) * zone.w, (o.p[1] - p[1]) * zone.h) - o.w * k * .5); return d; }
   function spot(s) { // вільне місце: найдалі від інших наклейок і не під котом
-    if (st.size < 2 && app.solved().length === 1) return [.31, wide.matches ? .56 : .64, -4]; // перша лягає туди, де чекав пунктир
+    if (st.size < 2 && app.solved().length === 1) return [.31, .56, -4]; // перша лягає на видне місце
     let best = [.5, .5, 0], far = -1e9; for (let i = 0; i < 160; i++) { const h = hash(s.id + i), p = [.09 + (h % 977) / 977 * .82, .13 + (h % 859) / 859 * .78, h % 19 - 9]; if (onCat(p[0] * zone.w, p[1] * zone.h, s.w * k * .42)) continue; const d = gap(s, p); if (d > far) { far = d; best = p; } } return best;
   }
   function lay() {
     measure(); const mine = placed(), show = new Set(app.solved().filter(id => mine[id] && id !== won));
     for (const [id, s] of st) if (!show.has(id)) { s.el.remove(); st.delete(id); }
     for (const id of show) { let s = st.get(id); if (!s) { s = make(id); label(s); layer.append(s.el); st.set(id, s); } s.p = mine[id]; put(s); }
-    const none = !app.solved().some(id => id !== won); $('#here').hidden = !none && !!st.size; $('#here').textContent = none ? 'Сюди ляже наклейка за першу задачу' : 'Наклейки лежать на поличці. Обери, які клеїти';
   }
   // пружина після відпускання: наклейка летить, куди її кинули, і лягає
   function settle(s, x, y, vx = 0, vy = 0, done) {
@@ -80,7 +78,7 @@ export function createBoard(app) {
   }
   function land(s, vx = 0, vy = 0) {
     const m = s.w * k * .3; let x = Math.min(zone.w - m, Math.max(m, s.x + vx * .09)), y = Math.min(zone.h - m, Math.max(m, s.y + vy * .09));
-    if (onCat(x, y, -s.w * k * .1)) { q.pat(); const b = catBox(); if (wide.matches) x = Math.max(m, b.l - s.w * k * .4); else y = Math.max(m, b.t - s.w * k * .3); } // на кота не клеїться: він струшує
+    if (onCat(x, y, -s.w * k * .1)) { q.pat(); const b = catBox(); x = Math.max(m, b.l - s.w * k * .4); } // на кота не клеїться: він струшує
     s.p = [x / zone.w, y / zone.h, s.r]; keep(s); settle(s, x, y, vx, vy); navigator.vibrate?.(8);
   }
   function grab(e) {
@@ -97,7 +95,7 @@ export function createBoard(app) {
       if (m.pointerId !== e.pointerId) return; for (const [n, f] of L) el.removeEventListener(n, f);
       if (!far) { el.classList.remove('up'); s.x = x0; s.y = y0; draw(s); if (m.type === 'pointerup') afterClick(() => tap(s)); return; }
       const a = trail[0], b = trail.at(-1), dt = Math.max(8, m.timeStamp - a[0]) / 1000, still = m.timeStamp - b[0] > 90, vx = still ? 0 : (b[1] - a[1]) / dt, vy = still ? 0 : (b[2] - a[2]) / dt;
-      if (locked) { settle(s, x0, y0); tell(); } else if (s === prize) stick(vx, vy); else land(s, vx, vy);
+      if (locked) { settle(s, x0, y0); tell(); } else if (s === prize) stick(vx, vy); else land(s, vx, vy); if (late) fresh();
     };
     const L = [['pointermove', move], ['pointerup', end], ['pointercancel', end]]; s.tilt = 0; for (const [n, f] of L) el.addEventListener(n, f); e.preventDefault();
   }
@@ -133,7 +131,7 @@ export function createBoard(app) {
   function stick(vx = 0, vy = 0) {
     const s = prize; prize = won = null; st.set(s.id, s); layer.append(s.el); s.el.classList.remove('prize', 'peel'); s.el.classList.add('up'); s.el.style.zIndex = ++top; s.el.style.width = s.w * k + 'px'; label(s);
     if (vx || vy || s.x < zone.w && s.y < zone.h) land(s, vx, vy); else { s.p = spot(s); keep(s); s.r = s.p[2]; settle(s, s.p[0] * zone.w, s.p[1] * zone.h, 0, 0, () => navigator.vibrate?.(15)); }
-    setTimeout(() => q.pat(), 260); fill(); serve(); $('#here').hidden = true; if (!calm.matches) prize?.el.classList.add('next'); $('#open').focus({ preventScroll: true }); app.stuck?.();
+    setTimeout(() => q.pat(), 260); fill(); serve(); if (!calm.matches) prize?.el.classList.add('next'); $('#open').focus({ preventScroll: true }); app.stuck?.();
   }
   function fill() {
     now = app.today(); const h = $('h1', sheet); h.textContent = won ? 'Твоя!' : 'День ' + now.n; fit(h); note();
@@ -143,16 +141,20 @@ export function createBoard(app) {
   }
   $('#week').onclick = e => { const c = e.target.closest('[data-id]'); if (c) app.look(c.dataset.id); };
   $('#open').onclick = () => won ? stick() : app.open(now.id || now.old);
-  const again = () => { if (home.hidden || !now) return; lay(); if (seen.side !== side()) { seen.side = side(); seen.ink = app.get(key('ink')) ?? FIRST; ink.load(seen.ink); } seat(); }; new ResizeObserver(again).observe(board); new ResizeObserver(again).observe(sheet);
+  const again = () => { if (home.hidden || !now) return; lay(); seat(); }; new ResizeObserver(again).observe(board); new ResizeObserver(again).observe(sheet);
 
-  return {
+  function drawn() { const s = app.get('ink') || ''; if (s !== seen) { ink.load(s, seen); seen = s; } }
+  /** З іншого пристрою прийшло нове, а людина саме малює чи тягне наклейку: показуємо, щойно відпустить. */
+  function fresh() { late = busy || !!$('.up', board); if (late || home.hidden || !zone) return; lay(); drawn(); }
+
+  return { fresh,
     /** fresh: щойно розв'язана задача, її наклейка ще на аркуші. */
     async show(fresh) {
-      if (fresh) won = fresh; placing = null; home.classList.remove('placing'); if (tool !== null) take(null); fill(); lay(); const s = app.get(key('ink')) ?? FIRST; if (s !== seen.ink || side() !== seen.side) { seen.ink = s; seen.side = side(); ink.load(s); } serve(); q.wake();
+      if (fresh) won = fresh; placing = null; home.classList.remove('placing'); if (tool !== null) take(null); fill(); lay(); drawn(); serve(); q.wake();
       if (fresh && prize) { prize.el.classList.add('peel'); navigator.vibrate?.(15); await wait(500); if (won) q.pat(); }
     },
     /** Пішли з головної, не приклеївши: наклейка чекає в колекції. */
     hide() { if (!won) return; won = null; prize?.el.remove(); prize = null; app.toast('Наклейка в колекції. Приклеїш, коли схочеш.'); },
-    has: id => !!placed()[id], on: on1, off, repaint: () => ink.paint(),
+    has: id => !!app.get('st:' + id), on: on1, off, repaint: () => ink.paint(),
   };
 }

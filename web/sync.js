@@ -1,4 +1,4 @@
-import { API } from './config.js';
+import { API } from './config.js'; import { shared } from './store.js';
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map(b => ABC[b % 32]).join('').replace(/(.{5})(?=.)/g, '$1-');
 export const cleanCode = s => { const c = s.toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length === 20 && [...c].every(x => ABC.includes(x)) ? c.replace(/(.{5})(?=.)/g, '$1-') : null; };
@@ -20,8 +20,8 @@ export class Sync {
   async run() {
     const s = this.store; s.pull(); const code = s.code; this.onState('sync'); this.big = [];
     try {
-      // Спершу забрати чуже, тоді віддавати своє: інакше чернетка, змінена на двох пристроях, мовчки затерла б другу.
-      for (let look = [...s.dirty].some(k => k === 'sandbox' || k.startsWith('draft:')), more = true; more;) {
+      // Спершу забрати чуже, тоді віддавати своє: інакше чернетка чи малюнок, змінені на двох пристроях, мовчки затерли б другий.
+      for (let look = [...s.dirty].some(shared), more = true; more;) {
         const changes = []; let sum = 0; this.big = [...s.dirty].filter(k => size(s.items[k]?.v) > BIG);
         if (!look) for (const k of s.dirty) { const e = s.items[k], n = size(e?.v); if (!e || n > BIG) continue; if (changes.length === 100 || sum + n > 1e6 && changes.length) break; sum += n; changes.push({ k, v: e.v ?? null, at: e.at }); }
         const r = await this.call('/sync', { code, since: s.seq, changes, create: s.born }); if (code !== s.code) return; // поки чекали, пристрій під'єднали до іншого коду

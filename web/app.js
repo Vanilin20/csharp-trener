@@ -2,7 +2,7 @@ import { Store, solutions, versions, solvedDays, serie, stateOf, daily, dayOf, s
 import { Sync } from './sync.js';
 import { $, $$, esc, head, icon, plural, when, color, syntaxHtml, cats } from './ui.js';
 import { sticker } from './stickers.js';
-import { createBoard } from './board.js';
+import { createBoard } from './board.js'; import { oldBoard } from './ink.js';
 import { offer, cheer } from './offer.js';
 import { wheel } from './wheel.js';
 import { createTask } from './task.js';
@@ -119,11 +119,16 @@ async function tellWorker() { // щоб нагадування знало про
 store.on((keys, local) => {
   if (!local && keys.includes('settings')) applyTheme(store.get('settings')?.theme);
   if (local) sync.soon(); if (keys.some(k => k.startsWith('sol:'))) tellWorker();
-  if (!local && ['home', 'tasks', 'codes', 'block'].includes(document.body.dataset.at) && !box.open && !$('#board .up, .drawing')) route(true);
+  if (!local) moved = Date.now(); const at = document.body.dataset.at;
+  if (!local && at === 'home' && (box.open || $('#board .up, .drawing') || keys.every(k => k === 'ink' || k.startsWith('st:')))) board.fresh();
+  else if (!local && ['home', 'tasks', 'codes', 'block'].includes(at) && !box.open) route(true);
 });
 addEventListener('hashchange', route);
 const newDay = () => { if (dayOf() === route.day) return; route.day = dayOf(); last = null; if (document.body.dataset.at === 'home' && !box.open && !$('.drawing')) route(); };
 document.addEventListener('visibilitychange', () => { sync.now(); if (!document.hidden) newDay(); });
+// Дошка спільна, тому поки на неї дивляться, питаємо частіше: інший пристрій має побачити штрих за кілька секунд.
+let moved = Date.now(); for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { moved = Date.now(); }, { capture: true, passive: true });
+setInterval(() => { if (!document.hidden && document.body.dataset.at === 'home' && Date.now() - moved < 180000) sync.now(); }, 6000);
 addEventListener('online', () => sync.now()); setInterval(() => { if (!document.hidden) { sync.now(); newDay(); } }, 60000);
 
 if ('serviceWorker' in navigator) {
@@ -145,8 +150,9 @@ try {
   try { // місця наклейок зі старої версії переїжджають один раз
     const old = JSON.parse(localStorage.getItem('nakleiky')); if (old) { for (const s of ['w', 'p']) { const mine = Object.fromEntries(Object.entries(old[s] || {}).filter(([id, p]) => tasks[id] && Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))); if (Object.keys(mine).length && !store.get('board:' + s)) store.set('board:' + s, mine); } if (!store.stuck) localStorage.removeItem('nakleiky'); }
   } catch { }
+  store.adopt(oldBoard(store.items)); // дві старі дошки стають однією
   board = createBoard({
-    task: id => tasks[id], look, sheet, toast, get: k => store.get(k), set: (k, v) => store.set(k, v), stuck: () => setTimeout(() => { if (document.body.dataset.at === 'home' && !box.open) cheer({ store, sheet }) || offer({ store, sync, toast, sheet, go }); }, 900),
+    task: id => tasks[id], look, sheet, toast, get: k => store.get(k), set: (k, v) => store.set(k, v), keys: () => Object.keys(store.items), stuck: () => setTimeout(() => { if (document.body.dataset.at === 'home' && !box.open) cheer({ store, sheet }) || offer({ store, sync, toast, sheet, go }); }, 900),
     solved: () => Object.entries(sols()).sort((a, b) => a[1].at(-1).at - b[1].at(-1).at).map(([id]) => id),
     today() {
       const by = sols(), today = dayOf(), d = solvedDays(store.items), run = serie(d, today), all = Object.values(by).flat().sort((a, b) => a.at - b.at);
