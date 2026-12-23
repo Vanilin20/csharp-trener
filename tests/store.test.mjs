@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Store, merge, streak, bestStreak, daily, dayOf, shiftDay, solutions } from '../web/store.js';
+import { Store, merge, streak, serie, bestStreak, daily, dayOf, shiftDay, solutions } from '../web/store.js';
 const mem = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
 
 test('дні переходять через місяць, рік і переведення годинника', () => {
@@ -35,3 +35,17 @@ test('копія у файл і назад', () => {
   const a = new Store(mem()), b = new Store(mem()); a.addSolution('t', 'A');
   assert.equal(b.importText(a.exportText()), 1); assert.equal(b.dirty.size, 1); assert.throws(() => b.importText('{}'));
 });
+
+const run = (from, n) => Array.from({ length: n }, (_, i) => shiftDay(from, i));
+test('котяче життя: за тиждень серії дається одне, пропущений день забирає його замість серії', () => {
+  const d = new Set(run('2026-12-01', 7)); assert.deepEqual(serie(d, '2026-12-07'), { n: 7, lives: 1, saved: [] });
+  assert.deepEqual(serie(d, '2026-12-08'), { n: 7, lives: 1, saved: [] }); // сьогодні ще не пропущено
+  assert.deepEqual(serie(d, '2026-12-09'), { n: 7, lives: 0, saved: ['2026-12-08'] });
+  d.add('2026-12-09'); assert.deepEqual(serie(d, '2026-12-09'), { n: 8, lives: 0, saved: ['2026-12-08'] });
+  assert.equal(serie(d, '2026-12-11').n, 0); // друге життя ще не зароблено
+});
+test('котячих життів не більше двох, і довга тиша серію таки рве', () => {
+  const d = new Set(run('2026-11-01', 30)); assert.equal(serie(d, '2026-11-30').lives, 2);
+  assert.equal(serie(d, '2026-12-03').n, 30); assert.equal(serie(d, '2026-12-03').lives, 0); assert.deepEqual(serie(d, '2026-12-04'), { n: 0, lives: 0, saved: [] });
+});
+test('короткій серії рятуватися нічим', () => { const d = new Set(run('2026-12-01', 6)); assert.equal(serie(d, '2026-12-08').n, 0); });

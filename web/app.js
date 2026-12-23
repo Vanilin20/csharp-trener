@@ -1,4 +1,4 @@
-import { Store, solutions, versions, solvedDays, streak, daily, dayOf, shiftDay } from './store.js';
+import { Store, solutions, versions, solvedDays, serie, stateOf, daily, dayOf, shiftDay } from './store.js';
 import { Sync } from './sync.js';
 import { $, $$, esc, head, icon, plural, when, color, syntaxHtml, cats } from './ui.js';
 import { sticker } from './stickers.js';
@@ -91,7 +91,7 @@ function showCodes() {
 
 // ---------- запуск ----------
 async function tellWorker() { // щоб нагадування знало про сьогодні навіть без сервера
-  try { const c = await caches.open('trener-state'); const d = solvedDays(store.items); await c.put('/last-day', new Response([...d].sort().at(-1) || '')); await c.put('/streak', new Response(String(streak(d, dayOf()))));
+  try { const c = await caches.open('trener-state'); const d = solvedDays(store.items); await c.put('/state', new Response(JSON.stringify(stateOf(d, dayOf()))));
     if (d.has(dayOf())) for (const n of await (await navigator.serviceWorker.ready).getNotifications({ tag: 'daily' })) n.close(); // задачу зроблено, нагадування вже зайве
   } catch { }
 }
@@ -124,7 +124,7 @@ try {
     solved: () => Object.entries(sols()).sort((a, b) => a[1].at(-1).at - b[1].at(-1).at).map(([id]) => id),
     today() {
       const by = sols(), today = dayOf(), d = solvedDays(store.items), all = Object.values(by).flat().sort((a, b) => a.at - b.at);
-      return { id: nextId(), done: d.has(today), streak: streak(d, today), week: Array.from({ length: 7 }, (_, i) => { const day = shiftDay(today, i - 6); return { id: all.findLast(s => s.day === day)?.task, n: +day.slice(8), label: when(day + 'T12:00') }; }) };
+      return { id: nextId(), done: d.has(today), streak: serie(d, today).n, week: Array.from({ length: 7 }, (_, i) => { const day = shiftDay(today, i - 6); return { id: all.findLast(s => s.day === day)?.task, n: +day.slice(8), label: when(day + 'T12:00') }; }) };
     },
     open: id => go(id ? '#/t/' + id : '#/sandbox'),
   });

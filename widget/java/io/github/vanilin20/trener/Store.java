@@ -20,31 +20,37 @@ final class Store {
   void code(String v) { if (!v.equals(code())) p.edit().clear().putString("code", v).commit(); }
 
   Days days() throws IOException, JSONException {
-    List<String> l = new ArrayList<>(); JSONObject o = new JSONObject(p.getString("days", "{}")); for (Iterator<String> i = o.keys(); i.hasNext();) l.add(o.getString(i.next()));
-    Map<String, String[]> words = new HashMap<>(); JSONObject w = new JSONObject(new String(read(c.getAssets().open("words.json")), StandardCharsets.UTF_8));
-    for (Iterator<String> i = w.keys(); i.hasNext();) { String k = i.next(); JSONArray a = w.getJSONArray(k); String[] s = new String[a.length()]; for (int j = 0; j < s.length; j++) s[j] = a.getString(j); words.put(k, s); }
-    return new Days(l, LocalDateTime.now(), words);
+    List<String> l = new ArrayList<>(); JSONArray a = new JSONArray(p.getString("list", "[]")); for (int i = 0; i < a.length(); i++) l.add(a.getString(i));
+    if (a.length() == 0) { JSONObject o = new JSONObject(p.getString("days", "{}")); for (Iterator<String> i = o.keys(); i.hasNext();) l.add(o.getString(i.next())); } // записи першої версії віджета
+    return new Days(l, LocalDateTime.now(), new String(read(c.getAssets().open("look.txt")), StandardCharsets.UTF_8));
   }
 
-  /** Забирає з сервера лише те, що змінилося від минулого разу. */
-  synchronized void sync() throws IOException, JSONException {
+  /** Оновлення по одному на весь віджет: два одночасні могли б записати старіші дні поверх новіших. */
+  private static final Object ONE = new Object();
+  /** Питає в сервера лише дні, коди розв'язків сюди не приходять. Старіший сервер такого не вміє, тоді читаємо все по черзі. */
+  void sync() throws IOException, JSONException { synchronized (ONE) {
     String code = code(); if (code.isEmpty()) return;
-    long seq = p.getLong("seq", 0); JSONObject days = new JSONObject(p.getString("days", "{}"));
+    JSONObject r = ask("/days", new JSONObject().put("code", code)); JSONArray l = r == null ? all(code) : r.getJSONArray("days");
+    if (code.equals(code())) p.edit().putString("list", l.toString()).remove("days").remove("seq").commit();
+  } }
+  private JSONArray all(String code) throws IOException, JSONException {
+    Map<String, String> days = new TreeMap<>(); long seq = 0;
     for (boolean more = true; more;) {
-      HttpURLConnection h = (HttpURLConnection) new URL(API + "/sync").openConnection();
-      try {
-        h.setConnectTimeout(15000); h.setReadTimeout(20000); h.setRequestMethod("POST"); h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("Origin", SITE);
-        try (OutputStream o = h.getOutputStream()) { o.write(new JSONObject().put("code", code).put("since", seq).toString().getBytes(StandardCharsets.UTF_8)); }
-        if (h.getResponseCode() != 200) throw new IOException("сервер відповів " + h.getResponseCode());
-        JSONObject r = new JSONObject(new String(read(h.getInputStream()), StandardCharsets.UTF_8)); JSONArray items = r.getJSONArray("items");
-        for (int i = 0; i < items.length(); i++) {
-          JSONObject x = items.getJSONObject(i), v = x.optJSONObject("v"); String k = x.getString("k"); if (!k.startsWith("sol:")) continue;
-          if (v == null) days.remove(k); else if (v.optString("day").length() == 10) days.put(k, v.getString("day"));
-        }
-        long next = r.getLong("seq"); more = r.optBoolean("more") && next > seq; seq = next;
-      } finally { h.disconnect(); }
+      JSONObject r = ask("/sync", new JSONObject().put("code", code).put("since", seq)); if (r == null) throw new IOException("сервер не впізнав запит"); JSONArray items = r.getJSONArray("items");
+      for (int i = 0; i < items.length(); i++) { JSONObject x = items.getJSONObject(i), v = x.optJSONObject("v"); String k = x.getString("k"); if (!k.startsWith("sol:")) continue; if (v == null) days.remove(k); else if (v.optString("day").length() == 10) days.put(k, v.getString("day")); }
+      long next = r.getLong("seq"); more = r.optBoolean("more") && next > seq; seq = next;
     }
-    if (code.equals(code())) p.edit().putLong("seq", seq).putString("days", days.toString()).commit();
+    return new JSONArray(new TreeSet<>(days.values()));
+  }
+  /** null: сервер не знає такої адреси. */
+  private static JSONObject ask(String path, JSONObject body) throws IOException, JSONException {
+    HttpURLConnection h = (HttpURLConnection) new URL(API + path).openConnection();
+    try {
+      h.setConnectTimeout(15000); h.setReadTimeout(20000); h.setRequestMethod("POST"); h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("Origin", SITE);
+      try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+      int st = h.getResponseCode(); InputStream in = st == 200 ? h.getInputStream() : h.getErrorStream(); JSONObject r = new JSONObject(in == null ? "{}" : new String(read(in), StandardCharsets.UTF_8));
+      if (st == 200) return r; if (r.optString("error").equals("path")) return null; throw new IOException("сервер відповів " + st);
+    } finally { h.disconnect(); }
   }
   static byte[] read(InputStream in) throws IOException { try (InputStream i = in) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384]; for (int n; (n = i.read(b)) > 0;) o.write(b, 0, n); return o.toByteArray(); } }
 }

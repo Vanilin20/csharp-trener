@@ -1,5 +1,0 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/card" android:clipToOutline="true">
-<ImageView android:id="@+id/cat" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="centerCrop" android:src="@drawable/day" android:contentDescription="@null"/>
-<TextView android:id="@+id/streak" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="8dp" android:paddingTop="7dp" android:maxLines="1" android:includeFontPadding="false" android:fontFamily="sans-serif-black" android:textSize="18sp" android:textColor="@color/ink"/>
-<TextView android:id="@+id/say" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="8dp" android:paddingBottom="9dp" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/dim"/>
-</LinearLayout>

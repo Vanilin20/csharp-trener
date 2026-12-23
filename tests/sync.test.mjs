@@ -41,7 +41,7 @@ test('нагадує у свій час, мовчить після задачі,
   try {
     await call(env, '/sync', { code: C, since: 0, changes: [{ k: 'x', v: 1, at: 1 }] }); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/x', tz: 'Europe/Warsaw' });
     const at = h => new Date(`2026-12-22T${h}:00Z`);
-    assert.equal(await remind(env, at('11:00')), 1); assert.equal(await remind(env, at('11:30')), 0);
+    assert.equal(await remind(env, at('16:00')), 1); assert.equal(await remind(env, at('16:30')), 0);
     const { key } = await call(env, "/key", {}), pub = await crypto.subtle.importKey("raw", Buffer.from(key, "base64url"), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
     assert.ok(sent[0].authorization.endsWith(", k=" + key));
     const [, t] = sent[0].authorization.match(/^vapid t=([^,]+), k=/), [h, p, s] = t.split('.');
@@ -84,17 +84,17 @@ test('сто перша людина теж поміщається, старі �
   env.DB.raw.exec("INSERT INTO users VALUES('empty', 0, '')"); await remind(env, new Date('2026-12-22T03:00:00Z')); assert.equal(count(env, 'users'), 101);
 });
 test('зіпсований час нагадувань в одної людини не заважає іншим', () => withPush(() => new Response('', { status: 201 }), async sent => {
-  const env = await mk(); for (const [code, times] of [[C, 5], [D, ['12:00']]]) { await call(env, '/sync', { ...one('x', 1), code }); env.DB.raw.prepare("INSERT INTO items SELECT id, 'settings', ?, 9, 9 FROM users WHERE id NOT IN (SELECT user FROM items WHERE k='settings')").run(JSON.stringify({ times })); await call(env, '/push', { code, endpoint: 'https://fcm.googleapis.com/' + code, tz: 'Europe/Warsaw' }); }
-  assert.equal(await remind(env, new Date('2026-12-22T11:00:00Z')), 2); // без правильного розкладу діє звичайний
-  env.DB.raw.exec("UPDATE subs SET tz='Нема/Такого' WHERE endpoint LIKE '%RSTUV'"); assert.equal(await remind(env, new Date('2026-12-22T11:00:00Z')), 1); assert.equal(sent.length, 3);
+  const env = await mk(); for (const [code, times] of [[C, 5], [D, ['17:00']]]) { await call(env, '/sync', { ...one('x', 1), code }); env.DB.raw.prepare("INSERT INTO items SELECT id, 'settings', ?, 9, 9 FROM users WHERE id NOT IN (SELECT user FROM items WHERE k='settings')").run(JSON.stringify({ times })); await call(env, '/push', { code, endpoint: 'https://fcm.googleapis.com/' + code, tz: 'Europe/Warsaw' }); }
+  assert.equal(await remind(env, new Date('2026-12-22T16:00:00Z')), 2); // без правильного розкладу діє звичайний
+  env.DB.raw.exec("UPDATE subs SET tz='Нема/Такого' WHERE endpoint LIKE '%RSTUV'"); assert.equal(await remind(env, new Date('2026-12-22T16:00:00Z')), 1); assert.equal(sent.length, 3);
 }));
 test('збій доставки одному не зупиняє решту', () => withPush(u => { if (u.endsWith('/a')) throw new Error('мережа'); return new Response('', { status: 201 }); }, async () => {
   const env = await mk(); await call(env, '/sync', one('x', 1)); for (const e of ['a', 'b', 'c']) await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/' + e, tz: 'Europe/Warsaw' });
-  assert.equal(await remind(env, new Date('2026-12-22T11:00:00Z')), 2);
+  assert.equal(await remind(env, new Date('2026-12-22T16:00:00Z')), 2);
 }));
 test('день із майбутнього нагадувань не глушить', () => withPush(() => new Response('', { status: 201 }), async () => {
   const env = await mk(); await call(env, '/sync', one('sol:1', { task: 't', code: '', at: 1, day: '2099-01-01' })); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/a', tz: 'Europe/Warsaw' });
-  assert.equal(await remind(env, new Date()) >= 0, true); assert.equal(env.DB.raw.prepare('SELECT last_day d FROM users').get().d, ''); env.DB.raw.exec("UPDATE users SET last_day='2099-01-01'"); assert.equal(await remind(env, new Date('2026-12-22T11:00:00Z')), 1);
+  assert.equal(await remind(env, new Date()) >= 0, true); assert.equal(env.DB.raw.prepare('SELECT last_day d FROM users').get().d, ''); env.DB.raw.exec("UPDATE users SET last_day='2099-01-01'"); assert.equal(await remind(env, new Date('2026-12-22T16:00:00Z')), 1);
 }));
 test('осіння зміна годинника не надсилає одне й те саме двічі', () => withPush(() => new Response('', { status: 201 }), async () => {
   const env = await mk(); await call(env, '/sync', one('settings', { times: ['02:30'] })); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/a', tz: 'Europe/Warsaw' });
@@ -124,3 +124,12 @@ test('забагато запитів і завеликий пакет відх�
   const env = await mk(); let left = 2; env.RATE = { limit: async () => ({ success: left-- > 0 }) }; await call(env, '/key', {}); await call(env, '/key', {}); assert.equal((await call(env, '/key', {})).status, 429);
   const big = await worker.fetch(new Request('https://w/sync', { method: 'POST', headers: { origin: 'https://vanilin20.github.io', 'content-length': '9000000' }, body: '{}' }), await mk()); assert.equal(big.status, 413);
 });
+const slots = async (last, times) => { const env = await mk(); let got = []; await withPush(() => new Response('', { status: 201 }), async () => {
+  await call(env, '/sync', { code: C, since: 0, changes: [{ k: 'x', v: 1, at: 1 }, ...(times ? [{ k: 'settings', v: { times }, at: 1 }] : [])] }); await call(env, '/push', { code: C, endpoint: 'https://fcm.googleapis.com/a', tz: 'Europe/Warsaw' }); env.DB.raw.prepare('UPDATE users SET last_day=?').run(last);
+  for (let h = 5; h < 23; h++) for (const m of ['00', '30']) if (await remind(env, new Date(`2026-12-22T${String(h).padStart(2, '0')}:${m}:00Z`))) got.push(`${h + 1}:${m}`); }); return got; };
+test('звичайно два нагадування на день: удень і рятувальне ввечері', async () => { assert.deepEqual(await slots('2026-12-21'), ['17:00', '21:00']); assert.deepEqual(await slots('2026-12-19'), ['17:00', '21:00']); });
+test('що довша тиша, то рідше: раз на день, а після тижня нічого', async () => {
+  assert.deepEqual(await slots('2026-12-18'), ['17:00']); assert.deepEqual(await slots('2026-12-15'), ['17:00']); assert.deepEqual(await slots('2026-12-14'), []); assert.deepEqual(await slots('2026-10-01', ['12:00', '18:00']), []);
+  assert.deepEqual(await slots('2026-12-17', ['21:00', '', '10:00']), ['10:00']); assert.deepEqual(await slots('2026-12-21', ['21:00', '', '10:00']), ['10:00', '21:00']);
+});
+test('хто ще нічого не розв\'язав, отримує одне на день', async () => assert.deepEqual(await slots('', ['12:00', '21:00']), ['12:00']));

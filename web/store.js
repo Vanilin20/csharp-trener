@@ -50,12 +50,21 @@ export const versions = list => list.filter((x, i) => !list.slice(i + 1).some(y 
 /** Дні, коли щось розв'язано. День із майбутнього буває лише від збитого годинника, його не рахуємо. */
 export const solvedDays = (items, today = dayOf()) => new Set(Object.entries(items).filter(([k, e]) => k.startsWith('sol:') && e.v && e.v.day <= today).map(([, e]) => e.v.day));
 
-/** Скільки днів поспіль. Сьогоднішній ще не зроблений день стрік не рве. */
-export function streak(days, today) {
-  let d = days.has(today) ? today : shiftDay(today, -1), n = 0;
-  while (days.has(d)) { n++; d = shiftDay(d, -1); }
-  return n;
+/**
+ * Серія й котячі життя. За кожні сім днів серії Шарпик дає одне життя, більше двох не тримає. Пропущений день забирає життя, а серія лишається.
+ * Рахується із самих днів, тому на всіх пристроях і у віджеті виходить однаково (widget/…/Days.java). Сьогоднішній ще не зроблений день нічого не забирає.
+ */
+export function serie(days, today) {
+  let n = 0, lives = 0, saved = []; const first = [...days].sort()[0];
+  for (let d = first; d && d <= today; d = shiftDay(d, 1)) {
+    if (days.has(d)) { if (++n % 7 === 0 && lives < 2) lives++; }
+    else if (d === today) break; else if (n && lives) { lives--; saved.push(d); } else { n = lives = 0; saved = []; }
+  }
+  return { n, lives, saved };
 }
+export const streak = (days, today) => serie(days, today).n;
+/** Те саме для нагадувань і віджета: серія й життя на день останньої задачі, далі вони рахують самі. */
+export const stateOf = (days, today) => { const last = [...days].filter(d => d <= today).sort().at(-1) || '', { n, lives } = serie(days, last); return { last, n, lives }; };
 export function bestStreak(days) {
   let best = 0;
   for (const d of days) if (!days.has(shiftDay(d, -1))) { let n = 1, x = d; while (days.has(x = shiftDay(x, 1))) n++; best = Math.max(best, n); }

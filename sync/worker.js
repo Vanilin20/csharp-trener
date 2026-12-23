@@ -92,13 +92,17 @@ export function localSlot(date, tz) {
   return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${+p.minute < 30 ? '00' : '30'}` };
 }
 
-const USUAL = ['12:00', '17:00', '21:00'];
-/** Чи час нагадати цій людині. Зіпсований запис однієї людини нікому більше не заважає. */
+const USUAL = ['17:00', '21:00'], num = d => Date.parse(d + 'T00:00Z') / 864e5;
+/**
+ * Чи час нагадати цій людині. Нагадування легко знецінити, тому що довша тиша, то рідше: до трьох днів у всі вибрані години, далі раз на день, після тижня мовчимо, доки людина не повернеться сама.
+ * Зіпсований запис однієї людини нікому більше не заважає.
+ */
 function due(r, date) {
   try {
     const { day, time } = localSlot(date, r.tz); for (const m of [30, 60]) { const b = localSlot(new Date(date - m * 6e4), r.tz); if (b.day === day && b.time === time) return false; } // восени та сама година настає двічі
     let times; try { times = JSON.parse(r.settings)?.times; } catch { } if (!Array.isArray(times)) times = USUAL;
-    const next = new Date(Date.parse(day + 'T12:00Z') + 864e5).toISOString().slice(0, 10); return r.last_day !== day && r.last_day !== next && times.includes(time); // next: уже завтрашній день на сході
+    const gap = DAY.test(r.last_day) ? num(day) - num(r.last_day) : null; if (gap === 0 || gap === -1 || gap > 7) return false; // -1: уже завтрашній день на сході
+    const at = t => +t.split(':')[0] * 60 + +t.split(':')[1], list = times.filter(t => /^\d\d:\d\d$/.test(t)).sort((a, b) => at(a) - at(b)); return (gap === null || gap > 3 ? list.slice(0, 1) : list).includes(time);
   } catch (e) { console.error('remind', String(e)); return false; }
 }
 export async function remind(env, date) {
