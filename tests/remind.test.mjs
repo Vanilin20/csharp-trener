@@ -13,6 +13,15 @@ test('пропущений день із котячим життям серію 
 test('із запасним життям не лякає кінцем серії', () => { for (let d = 9; d < 30; d++) { const r = remind(at(d, 21), st(day(d - 1), 8, 1)); assert.match(r.title + r.body, /житт/); assert.doesNotMatch(r.title + r.body, /кінець|нулем/); } });
 test('кругле число серії видно наперед', () => assert.match(remind(at(9, 12), st(day(8), 29)).title, /30/));
 test('перший тиждень має близьку мету', () => assert.ok([2, 3, 4, 5].some(d => /тиж/.test(Object.values(remind(at(d, 12), st(day(d - 1), d - 1))).join(' ')))));
+const five = (n, from = 2, count = 40) => { const seen = {}; return Array.from({ length: count }, (_, i) => { const r = remind(new Date(2027, 1, from + i, 17), { last: new Date(2027, 1, from + i - 1, 12).toLocaleDateString('sv'), n, lives: 0 }, seen); seen[r.title] = Math.round(Date.UTC(2027, 1, from + i) / 864e5); return r; }); };
+test('о 17:00 приходять і денні тексти, і надвечірні, жоден не повторюється, доки не пройдуть усі', () => {
+  const all = [...TEXTS.day, ...TEXTS.desk], got = five(45, 2, all.length); assert.equal(new Set(got.map(r => r.title)).size, all.length); for (const [t] of all) assert.ok(got.some(r => r.title === t), t);
+  for (let i = 1; i < got.length; i++) assert.notEqual(got[i].pic, got[i - 1].pic, `${got[i - 1].title} → ${got[i].title}`);
+});
+test('близьку мету першого тижня видно й о 17:00, але раз на день', () => {
+  for (const n of [1, 3, 5]) { const seen = {}, r = remind(at(10, 17), st(day(9), n), seen); assert.match(r.title + r.body, /тиж/); }
+  const seen = {}, noon = remind(at(10, 12), st(day(9), 3), seen); assert.match(noon.title + noon.body, /тиж/); seen[noon.title] = Math.round(Date.parse(day(10)) / 864e5); const five = remind(at(10, 17), st(day(9), 3), seen); assert.ok(![...TEXTS.goal].some(([t]) => five.title === (typeof t === 'function' ? t('4 дні') : t)), five.title);
+});
 test('що довша тиша, то далі від жартів про серію, а через тиждень прощається', () => {
   assert.equal(remind(at(5, 17), st(day(2), 4)).mood, 'away'); const bye = remind(at(9, 17), st(day(2), 4)); assert.match(bye.title + bye.body, /не турбу|останн/i);
 });

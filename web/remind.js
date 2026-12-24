@@ -116,6 +116,8 @@ export const TEXTS = {
     ['Шарпик більше не турбуватиме', 'Повернешся, коли схочеш. Одна задача, і він знову нагадує.', 'hurt'],
   ],
 };
+/** З 15:00 до 20:00 ідуть обидва списки впереміш: звичний час нагадувань 17:00, і самі денні тоді ніхто не побачив би. Зсув на 5 такий, щоб дві однакові картинки не стояли поруч. */
+const AFTER = TEXTS.desk.flatMap((x, i) => i < TEXTS.day.length ? [x, TEXTS.day[(i + 5) % TEXTS.day.length]] : [x]);
 /** Віджет. Настрій → [картинка, її власні фрази до 22 знаків]. Фраза завжди про те, що видно на картинці. Коли задачу зроблено, фрази немає. */
 export const LOOK = {
   hush: [['chin', 'Уже новий день, спи', 'Код почекає. Лягай', 'Лежу. І ти лягай'], ['loaf', 'Сплю, але дивлюся', 'Буханка теж не спить', 'Ніч. Пишеш чи спиш?'], ['under', 'Світ догори дригом', 'І тобі пора спати', 'Ліг, як упав']],
@@ -169,7 +171,7 @@ export function field(now, s) {
 export function remind(now, s, seen = {}) {
   const x = state(now, s), look = field(now, s), part = x.h < 5 || x.h >= 20 ? 2 : x.h < 15 ? 0 : 1;
   const say = (list, n = x.n, turn = x.today) => {
-    const l = TEXTS[list], tired = t => t in seen ? .5 ** (Math.max(0, x.today - seen[t]) / 15) : 0;
+    const l = TEXTS[list] || list, tired = t => t in seen ? .5 ** (Math.max(0, x.today - seen[t]) / 15) : 0;
     const all = l.map((_, i) => l[(turn + i) % l.length]).map(([t, b, pic]) => [typeof t === 'function' ? t(days(n)) : t, typeof b === 'function' ? b(days(n)) : b, pic]);
     const [title, body, pic] = all.reduce((a, b) => tired(b[0]) < tired(a[0]) ? b : a); return { ...look, title, body, pic };
   };
@@ -181,6 +183,7 @@ export function remind(now, s, seen = {}) {
   if (x.risk) return x.left ? say('spare') : x.n >= 3 ? say('night') : say('fresh');
   if (ROUND.includes(x.n + 1)) return { ...look, title: `Сьогодні буде ${x.n + 1}`, body: `Одна задача, і це вже ${days(x.n + 1)} поспіль. Шарпик готується пишатися.`, pic: 'proud' };
   if (x.fest) return { ...look, title: x.fest[2], body: x.fest[3], pic: x.fest[0] };
-  if (x.n && x.n < 6 && x.n % 2 && part === 0) return say('goal', 7 - x.n);
-  return say(part === 2 ? 'fresh' : part ? 'desk' : 'day');
+  const near = 7 - x.n, told = () => TEXTS.goal.some(([t]) => seen[typeof t === 'function' ? t(days(near)) : t] === x.today); // про тиждень кажемо раз на день
+  if (x.n && x.n < 6 && x.n % 2 && part < 2 && !told()) return say('goal', near);
+  return say(part === 2 ? 'fresh' : part ? AFTER : 'day');
 }
