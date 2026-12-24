@@ -40,6 +40,31 @@ Func<int, string> size = n =>
 Console.WriteLine(size(9));
 Console.WriteLine(calls);
 
+== Власний delegate
+`delegate` оголошує тип для методів із певним підписом. `Action` і `Func` це такі самі делегати, тільки вже готові. Свій потрібен, коли хочеться зрозумілих назв або коли є `ref` чи `out`.
+--- code
+Greeting hello = Polite;
+Console.WriteLine(hello("Ада"));
+hello = name => "Йо, " + name;               // лямбда теж підходить
+Console.WriteLine(hello("Ада"));
+
+string Polite(string name) => "Добрий день, " + name;
+
+delegate string Greeting(string name);
+---
+Через `+=` в одну змінну складають кілька методів. Один виклик запускає їх усі по черзі.
+--- code
+Change all = Plus;
+all += Triple;
+int x = 2;
+all(ref x);
+Console.WriteLine(x);
+
+void Plus(ref int n) { n += 1; }
+void Triple(ref int n) { n *= 3; }
+
+delegate void Change(ref int n);
+
 == Події
 Об'єкт каже «сталося», а хто хоче, той слухає. `event` оголошують у класі, викликають через `?.Invoke`, щоб не впасти без слухачів. `+=` підписує, `-=` відписує.
 --- code

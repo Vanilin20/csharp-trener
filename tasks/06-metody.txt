@@ -343,6 +343,106 @@ Console.WriteLine(Parser.TryPoint("-10,20", out int x, out int y) + $" {x} {y}")
 ===
 Console.WriteLine(Parser.TryPoint("1,2,3", out int x, out int y) + $" {x} {y}");
 
+== Локальні функції
+
+### lokalna-smuzhka | Helper Inside
+need: метод у методі
+Напиши метод `Card(string name, int hp, int mana)`, який виводить картку героя. Смужку для здоров'я й мани малює маленький метод `Bar(int value)`, і стояти він має всередині `Card`: більше він нікому не потрібен.
+`Bar` повертає 10 знаків: по одному `#` за кожні повні 10 одиниць, решта крапки.
+Зчитай ім'я, здоров'я й ману (від 0 до 100) і виклич `Card`.
+--- in
+Мурко
+75
+30
+--- out
+Мурко
+HP   #######...
+Мана ###.......
+--- hint
+void Card(string name, int hp, int mana)
+{
+    вивести ім'я і дві смужки: Bar(hp), Bar(mana)
+
+    string Bar(int value)
+    {
+        int full = value / 10;
+        return new string('#', ...) + new string('.', ...);
+    }
+}
+--- sol
+string hero = Console.ReadLine();
+int health = int.Parse(Console.ReadLine());
+int magic = int.Parse(Console.ReadLine());
+Card(hero, health, magic);
+
+void Card(string name, int hp, int mana)
+{
+    Console.WriteLine(name);
+    Console.WriteLine("HP   " + Bar(hp));
+    Console.WriteLine("Мана " + Bar(mana));
+
+    string Bar(int value)
+    {
+        int full = value / 10;
+        return new string('#', full) + new string('.', 10 - full);
+    }
+}
+--- tests
+Кит
+100
+0
+===
+Жук
+9
+10
+
+### lokalna-nomer | Numbered Report
+need: метод у методі
+Напиши метод `Report(string[] events)`, який друкує звіт про бій. Кожен рядок звіту має номер.
+Друкує рядок метод `Line(string text)`, що стоїть усередині `Report`. Номер у нього не передають: він сам бере й збільшує змінну, оголошену в `Report`. Локальна функція бачить усе, що є в методі навколо неї.
+Події йдуть одним рядком через кому.
+--- in
+удар,промах,удар
+--- out
+1. Бій почався
+2. удар
+3. промах
+4. удар
+5. Бій скінчився, подій: 3
+--- hint
+void Report(string[] events)
+{
+    int n = 0;
+    Line(початок);
+    foreach (подія) Line(подія);
+    Line(кінець);
+
+    void Line(string text)
+    {
+        збільшити n і надрукувати
+    }
+}
+--- sol
+Report(Console.ReadLine().Split(','));
+
+void Report(string[] events)
+{
+    int n = 0;
+    Line("Бій почався");
+    foreach (string e in events) Line(e);
+    Line($"Бій скінчився, подій: {events.Length}");
+
+    void Line(string text)
+    {
+        n++;
+        Console.WriteLine($"{n}. {text}");
+    }
+}
+--- tests
+удар
+===
+крок,крок,стрибок,удар,перемога
+
 == Рекурсія
 
 ### faktorial | Factorial

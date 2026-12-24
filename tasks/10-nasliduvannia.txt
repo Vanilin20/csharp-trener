@@ -496,6 +496,160 @@ class Player : IComparable<Player>
 --- tests
 var a = new[] { new Player("А", -1), new Player("Б", 0), new Player("В", 7) }; Array.Sort(a); Console.WriteLine(string.Join(", ", a.Select(x => x.ToString())));
 
+== Equals і GetHashCode
+
+### equals-moneta | Same Coin
+need: override
+Дві окремі монети по 5 золотих для C# різні, бо це різні об'єкти. Навчи їх порівнюватися за змістом.
+Напиши клас `Coin` з конструктором `Coin(string metal, int value)`. Дві монети рівні, якщо в них однакові метал і число. Перевизнач `Equals(object other)` і `GetHashCode()`: коли рівність своя, C# чекає обидва методи. Порівняння з `null` чи з чимось, що не монета, дає `false`, а не помилку.
+--- main
+var a = new Coin("золото", 5);
+var b = new Coin("золото", 5);
+Console.WriteLine(a.Equals(b));
+Console.WriteLine(a.Equals(new Coin("срібло", 5)));
+var purse = new List<Coin> { a };
+Console.WriteLine(purse.Contains(b));
+--- out
+True
+False
+True
+--- start
+class Coin
+{
+
+}
+--- hint
+class Coin
+{
+    два поля лише для читання й конструктор
+
+    public override bool Equals(object other)
+    {
+        return other is Coin c && порівняти кожне поле з c
+    }
+
+    public override int GetHashCode() => HashCode.Combine(поля);
+}
+--- sol
+class Coin
+{
+    readonly string metal;
+    readonly int value;
+
+    public Coin(string metal, int value)
+    {
+        this.metal = metal;
+        this.value = value;
+    }
+
+    public override bool Equals(object other) => other is Coin c && c.metal == metal && c.value == value;
+    public override int GetHashCode() => HashCode.Combine(metal, value);
+}
+--- tests
+Console.WriteLine(new Coin("мідь", 1).Equals(null)); Console.WriteLine(new Coin("мідь", 1).Equals("мідь"));
+===
+Console.WriteLine(new Coin("мідь", 1).Equals(new Coin("мідь", 2))); Console.WriteLine(new Coin("мідь", 1).GetHashCode() == new Coin("мідь", 1).GetHashCode());
+===
+Console.WriteLine(new List<Coin> { new Coin("a", 1), new Coin("b", 2), new Coin("c", 3) }.IndexOf(new Coin("c", 3)));
+--- wrong
+- other is Coin c && c.metal == metal && c.value == value
++ ((Coin)other).metal == metal && ((Coin)other).value == value
+===
+- && c.value == value
+
+### hash-klitynka | Visited Cells
+need: override
+Робот ходить по клітинках і запам'ятовує, де вже був. `HashSet` і `Dictionary` спершу дивляться на `GetHashCode`, і лише коли він збігся, питають `Equals`. Якщо хоч один із них не про зміст, множина напхається копіями.
+Напиши клас `Cell` з конструктором `Cell(int x, int y)`, властивостями `X` і `Y` та своєю рівністю.
+--- main
+var seen = new HashSet<Cell>();
+Console.WriteLine(seen.Add(new Cell(1, 2)));
+Console.WriteLine(seen.Add(new Cell(2, 1)));
+Console.WriteLine(seen.Add(new Cell(1, 2)));
+Console.WriteLine(seen.Count);
+--- out
+True
+True
+False
+2
+--- start
+class Cell
+{
+
+}
+--- hint
+class Cell
+{
+    X, Y, конструктор
+
+    public override bool Equals(object other) => ...
+    public override int GetHashCode() => HashCode.Combine(...);
+}
+--- sol
+class Cell
+{
+    public int X { get; }
+    public int Y { get; }
+    public Cell(int x, int y) { X = x; Y = y; }
+
+    public override bool Equals(object other) => other is Cell c && c.X == X && c.Y == Y;
+    public override int GetHashCode() => HashCode.Combine(X, Y);
+}
+--- tests
+var loot = new Dictionary<Cell, string> { [new Cell(0, 0)] = "меч" }; loot[new Cell(0, 0)] = "щит"; Console.WriteLine(loot.Count + " " + loot[new Cell(0, 0)]); Console.WriteLine(loot.ContainsKey(new Cell(0, 1)));
+===
+var s = new HashSet<Cell>(); for (int i = 0; i < 300; i++) s.Add(new Cell(i % 5, i % 3)); Console.WriteLine(s.Count);
+===
+var c = new Cell(3, 4); Console.WriteLine($"{c.X} {c.Y} {c.Equals(null)}"); Console.WriteLine(c.Equals(new Cell(4, 3)));
+--- wrong
+- c.X == X && c.Y == Y
++ c.X + c.Y == X + Y
+
+### hash-nik | Nickname, Any Case
+need: override
+У грі `МУРКО`, `Мурко` і `мурко` це один гравець. Напиши клас `Nick` з конструктором `Nick(string text)` і `ToString()`, що повертає нік так, як його ввели. Два ніки рівні, якщо відрізняються лише розміром літер.
+Правило, про яке легко забути: у рівних об'єктів `GetHashCode` мусить бути однаковий.
+--- main
+var online = new HashSet<Nick> { new Nick("Мурко"), new Nick("МУРКО"), new Nick("Кит") };
+Console.WriteLine(online.Count);
+Console.WriteLine(online.Contains(new Nick("кИТ")));
+Console.WriteLine(new Nick("Мурко"));
+--- out
+2
+True
+Мурко
+--- start
+class Nick
+{
+
+}
+--- hint
+class Nick
+{
+    поле й конструктор
+
+    ToString: повернути як ввели
+    Equals: порівняти обидва тексти в ToLower()
+    GetHashCode: узяти хеш від того самого, що порівнюєш в Equals
+}
+--- sol
+class Nick
+{
+    readonly string text;
+    public Nick(string text) { this.text = text; }
+
+    public override string ToString() => text;
+    public override bool Equals(object other) => other is Nick n && n.text.ToLower() == text.ToLower();
+    public override int GetHashCode() => text.ToLower().GetHashCode();
+}
+--- tests
+Console.WriteLine(new Nick("A").Equals(new Nick("a"))); Console.WriteLine(new Nick("A").Equals("a")); Console.WriteLine(new Nick("A").Equals(new Nick("b")));
+===
+var hp = new Dictionary<Nick, int> { [new Nick("Кіт")] = 5 }; hp[new Nick("КІТ")] += 3; Console.WriteLine(hp.Count + " " + hp[new Nick("кіт")]);
+--- wrong
+- text.ToLower().GetHashCode()
++ text.GetHashCode()
+
 == Подумати
 
 ### vyrazy | Expression Tree

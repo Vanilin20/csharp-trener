@@ -1,0 +1,442 @@
+# Пошук і сортування
+== Двійковий пошук
+
+### bin-poshuk | Halve and Halve
+need: цикл
+ban: IndexOf, BinarySearch, Contains
+Числа йдуть від меншого до більшого. Тоді не треба дивитися всі: глянь на середнє, і половину ряду можна відкинути.
+Зчитай ряд і число, яке шукаємо. Тримай межі `left` і `right` (обидві входять у пошук), середина це `(left + right) / 2`. Щоразу виводь число, на яке дивишся. Наприкінці виведи його індекс або `Немає`.
+--- in
+1 3 5 7 9 11 13
+5
+--- out
+Дивлюсь: 7
+Дивлюсь: 3
+Дивлюсь: 5
+Індекс: 2
+--- hint
+int left = 0, right = останній індекс, found = -1;
+while (між межами ще щось є)
+{
+    int mid = (left + right) / 2;
+    вивести a[mid]
+    збіглося: запам'ятати й вийти
+    замале: left стає правіше за mid
+    завелике: right стає лівіше за mid
+}
+--- sol
+int[] a = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+int x = int.Parse(Console.ReadLine());
+int left = 0, right = a.Length - 1, found = -1;
+while (left <= right)
+{
+    int mid = (left + right) / 2;
+    Console.WriteLine($"Дивлюсь: {a[mid]}");
+    if (a[mid] == x) { found = mid; break; }
+    if (a[mid] < x) left = mid + 1;
+    else right = mid - 1;
+}
+Console.WriteLine(found < 0 ? "Немає" : $"Індекс: {found}");
+--- tests
+1 3 5 7 9 11 13
+13
+===
+1 3 5 7 9 11 13
+4
+===
+42
+42
+===
+42
+7
+===
+-9 -4 0 2 6 8 15 16 23 42 99 100
+-9
+--- wrong
+- while (left <= right)
++ while (left < right)
+
+### bin-kvadrat | Biggest Square
+need: цикл
+ban: Sqrt, Pow, Cbrt
+Є `n` однакових плиток, до мільярда мільярдів. Яку найбільшу квадратну підлогу можна викласти? Виведи довжину сторони, зайві плитки не страшні.
+Перебирати сторони по одній задовго. Шукати можна й не в масиві: якщо сторона 500 влазить, то всі менші теж, а якщо не влазить, то й більші ні.
+--- in
+30
+--- out
+5
+--- hint
+long left = 0, right = 1_000_000_000;     // більша сторона вже не поміститься
+while (left < right)
+{
+    long mid = (left + right + 1) / 2;    // + 1, щоб межі не застрягли
+    mid влазить: left = mid
+    не влазить: right = mid - 1
+}
+--- sol
+long n = long.Parse(Console.ReadLine());
+long left = 0, right = 1_000_000_000;
+while (left < right)
+{
+    long mid = (left + right + 1) / 2;
+    if (mid * mid <= n) left = mid;
+    else right = mid - 1;
+}
+Console.WriteLine(left);
+--- tests
+1000000000000000000
+===
+999999999999999999
+===
+0
+===
+1
+===
+99
+===
+100
+===
+123456789012345678
+
+== Прості сортування
+
+### sort-vstavka | Cards in Hand
+ban: Sort, OrderBy, Order
+Так тримають карти: ліва частина вже за порядком, береш наступну карту й вставляєш на її місце, а більші посуваєш праворуч.
+Зчитай ряд чисел. Виведи його після кожної вставленої карти, починаючи з другої.
+--- in
+5 2 4 1
+--- out
+2 5 4 1
+2 4 5 1
+1 2 4 5
+--- hint
+for (int i = 1; ...; i++)
+{
+    int card = a[i];
+    int j = i - 1;
+    while (зліва ще хтось є і він більший за card)
+    {
+        посунути його праворуч; j--
+    }
+    покласти card на вільне місце
+    вивести весь ряд
+}
+--- sol
+int[] a = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+for (int i = 1; i < a.Length; i++)
+{
+    int card = a[i], j = i - 1;
+    while (j >= 0 && a[j] > card)
+    {
+        a[j + 1] = a[j];
+        j--;
+    }
+    a[j + 1] = card;
+    Console.WriteLine(string.Join(" ", a));
+}
+--- tests
+1 2 3
+===
+3 3 1 3
+===
+9 8 7 6 5 4
+===
+0 -5 5 -5
+--- wrong
+- while (j >= 0 && a[j] > card)
++ while (j > 0 && a[j] > card)
+
+### sort-vybir | Smallest First
+ban: Sort, OrderBy, Order, Min
+Знайди найменше число в ряду й поміняй його місцями з першим. Потім найменше серед решти з другим. І так далі, поки не лишиться одне.
+Виведи ряд після кожного кроку, навіть якщо міняти було нічого. Якщо найменших кілька, бери те, що лівіше.
+--- in
+3 4 1 2
+--- out
+1 4 3 2
+1 2 3 4
+1 2 3 4
+--- hint
+for (кожне місце i, крім останнього)
+{
+    int min = i;                      // індекс, а не саме число
+    for (j правіше за i) якщо a[j] менше за a[min], запам'ятати j
+    поміняти a[i] і a[min]
+    вивести ряд
+}
+--- sol
+int[] a = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+for (int i = 0; i < a.Length - 1; i++)
+{
+    int min = i;
+    for (int j = i + 1; j < a.Length; j++)
+        if (a[j] < a[min]) min = j;
+    (a[i], a[min]) = (a[min], a[i]);
+    Console.WriteLine(string.Join(" ", a));
+}
+--- tests
+2 1
+===
+3 1 1 2
+===
+5 4 3 2 1
+===
+1 2 3
+--- wrong
+- if (a[j] < a[min]) min = j;
++ if (a[j] <= a[min]) min = j;
+
+### sort-pidrakhunok | Grades in Order
+ban: Sort, OrderBy, Order
+need: масив
+Оцінки бувають лише від 1 до 12. Тоді порівнювати їх між собою не треба: порахуй, скільки яких, і випиши за порядком.
+Зчитай оцінки й виведи їх від меншої до більшої.
+--- in
+10 7 12 7 1
+--- out
+1 7 7 10 12
+--- hint
+int[] count = new int[13];         // count[7] це кількість сімок
+порахувати оцінки
+пройти від 1 до 12 і вивести кожну стільки разів, скільки їх було
+--- sol
+string[] grades = Console.ReadLine().Split(' ');
+int[] count = new int[13];
+foreach (string g in grades) count[int.Parse(g)]++;
+string result = "";
+for (int g = 1; g <= 12; g++)
+    for (int i = 0; i < count[g]; i++)
+        result += g + " ";
+Console.WriteLine(result.Trim());
+--- tests
+12
+===
+12 11 10 9 8 7 6 5 4 3 2 1
+===
+5 5 5 5
+===
+1 12 1 12 6
+
+== Швидкі сортування
+
+### sort-zlyttia-1 | Two Lines, One Door
+ban: Sort, OrderBy, Order, Concat
+Дві черги стоять за зростом, від нижчих до вищих. Їх треба пропустити в одні двері так, щоб порядок зберігся. Для цього досить щоразу дивитися лише на двох перших.
+Зчитай обидва ряди й виведи спільний.
+--- in
+1 4 9
+2 3 10 12
+--- out
+1 2 3 4 9 10 12
+--- hint
+int i = 0, j = 0;                  // хто перший у кожній черзі
+for (кожне місце в новому масиві)
+{
+    беремо з першої, якщо друга скінчилась
+        або якщо перша ще є і її перший не вищий
+    інакше беремо з другої
+}
+--- sol
+int[] a = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+int[] b = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+int[] all = new int[a.Length + b.Length];
+int i = 0, j = 0;
+for (int k = 0; k < all.Length; k++)
+{
+    if (j == b.Length || i < a.Length && a[i] <= b[j]) all[k] = a[i++];
+    else all[k] = b[j++];
+}
+Console.WriteLine(string.Join(" ", all));
+--- tests
+1
+2
+===
+5 6 7
+1 2
+===
+1 1 3
+1 3 3
+===
+-3 0
+-2 -1 8 9
+--- wrong
+- if (j == b.Length || i < a.Length && a[i] <= b[j])
++ if (i < a.Length && a[i] <= b[Math.Min(j, b.Length - 1)])
+
+### sort-zlyttia | Merge Sort
+need: рекурсія
+ban: Sort, OrderBy, Order
+Ряд з одного числа вже за порядком. Довший розріж навпіл, відсортуй кожну половину цим самим методом і злий їх, як дві черги в одні двері.
+Напиши метод `int[] MergeSort(int[] a)`. Зчитай ряд і виведи відсортований.
+--- in
+7 2 9 4 1
+--- out
+1 2 4 7 9
+--- hint
+int[] MergeSort(int[] a)
+{
+    коротший за 2: повернути як є
+    int[] left = MergeSort(a[..половина]);
+    int[] right = MergeSort(a[половина..]);
+    злити left і right у новий масив
+}
+--- sol
+int[] numbers = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+Console.WriteLine(string.Join(" ", MergeSort(numbers)));
+
+int[] MergeSort(int[] a)
+{
+    if (a.Length < 2) return a;
+    int half = a.Length / 2;
+    int[] left = MergeSort(a[..half]), right = MergeSort(a[half..]);
+    int[] all = new int[a.Length];
+    int i = 0, j = 0;
+    for (int k = 0; k < all.Length; k++)
+    {
+        if (j == right.Length || i < left.Length && left[i] <= right[j]) all[k] = left[i++];
+        else all[k] = right[j++];
+    }
+    return all;
+}
+--- tests
+1
+===
+2 1
+===
+5 5 5 1 5
+===
+10 9 8 7 6 5 4 3 2 1 0 -1 -2
+===
+3 -7 0 3 100 -100 42 8 8 1
+
+### sort-shvydke | Quicksort
+need: рекурсія
+ban: Sort, OrderBy, Order
+Обери одне число, опорне. Менші за нього збери ліворуч, решту праворуч, а його постав між ними: воно вже на своєму місці назавжди. Потім те саме зроби з лівою і правою частиною.
+Напиши метод `void QuickSort(int[] a, int from, int to)`, який сортує частину масиву від `from` до `to` включно, без нових масивів. Опорним бери останнє число частини.
+--- in
+7 2 9 4 5
+--- out
+2 4 5 7 9
+--- hint
+void QuickSort(int[] a, int from, int to)
+{
+    якщо в частині менше двох чисел, вийти
+    int border = from;                    // сюди піде наступне менше
+    for (int i = from; i < to; i++)
+        if (a[i] менше за a[to]) поміняти a[i] і a[border], посунути border
+    поміняти a[border] і a[to]            // опорне стало на місце
+    двічі викликати себе: до border і після нього
+}
+--- sol
+int[] numbers = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+QuickSort(numbers, 0, numbers.Length - 1);
+Console.WriteLine(string.Join(" ", numbers));
+
+void QuickSort(int[] a, int from, int to)
+{
+    if (from >= to) return;
+    int border = from;
+    for (int i = from; i < to; i++)
+        if (a[i] < a[to])
+        {
+            (a[i], a[border]) = (a[border], a[i]);
+            border++;
+        }
+    (a[border], a[to]) = (a[to], a[border]);
+    QuickSort(a, from, border - 1);
+    QuickSort(a, border + 1, to);
+}
+--- tests
+1
+===
+2 1
+===
+4 4 1 4 4
+===
+1 2 3 4 5 6 7 8 9
+===
+100 -100 0 55 -3 55 8 2 1
+
+== Подумати
+
+### bin-murashnyky | Keep Your Distance
+tag: олімп
+Мурахи дуже сваряться, коли живуть поруч. Є місця вздовж стежки, за порядком, і треба заселити `k` мурах так, щоб найменша відстань між сусідами була якомога більша. Виведи цю відстань.
+Перший рядок це місця (до мільярда), другий це `k`, не менше двох і не більше за кількість місць.
+--- in
+1 2 4 8 9
+3
+--- out
+3
+--- hint
+Припустімо, відстань d уже відома. Чи влізуть усі?
+Селимо першу мураху на перше місце, кожну наступну
+на найближче місце, що не ближче ніж d.
+Якщо для d влазять, то для меншої відстані й поготів.
+Отже, саму d можна шукати діленням навпіл.
+--- sol
+int[] p = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+int k = int.Parse(Console.ReadLine());
+int left = 0, right = p[^1] - p[0];
+while (left < right)
+{
+    int mid = left + (right - left + 1) / 2;
+    if (Fits(mid)) left = mid;
+    else right = mid - 1;
+}
+Console.WriteLine(left);
+
+bool Fits(int d)
+{
+    int count = 1, last = p[0];
+    foreach (int x in p)
+        if (x - last >= d && x != p[0]) { count++; last = x; }
+    return count >= k;
+}
+--- tests
+0 1000000000
+2
+===
+1 2 3 4 5 6 7
+7
+===
+1 5 17 100 250 900 1000000 999999999
+4
+===
+10 20 30 40 50
+3
+
+### sort-obminy | Neighbors Only
+tag: олімп
+Книжки на полиці стоять не за порядком. За один крок можна поміняти місцями лише дві сусідні. За скільки найменше кроків полиця стане впорядкованою?
+Зчитай номери книжок і виведи кількість кроків. Рухати книжки насправді не обов'язково.
+--- in
+3 1 2
+--- out
+2
+--- hint
+Один обмін сусідів виправляє рівно одну пару, що стоїть неправильно.
+Скільки таких пар загалом?
+Пара неправильна, коли більша книжка лівіше за меншу, і не обов'язково поруч.
+--- sol
+int[] a = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+int steps = 0;
+for (int i = 0; i < a.Length; i++)
+    for (int j = i + 1; j < a.Length; j++)
+        if (a[i] > a[j]) steps++;
+Console.WriteLine(steps);
+--- tests
+1 2 3
+===
+5 4 3 2 1
+===
+2 2 1 1
+===
+1
+===
+4 1 3 9 7 2 8 2
+--- wrong
+- if (a[i] > a[j]) steps++;
++ if (a[i] >= a[j]) steps++;

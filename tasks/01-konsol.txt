@@ -282,6 +282,81 @@ Console.WriteLine($"{t / 3600}:{t / 60 % 60:D2}:{t % 60:D2}");
 ===
 3600
 
+### tochni-kopiiky | Exact Change
+need: decimal
+Комп'ютер рахує `double` з мікроскопічною похибкою: `0.3 / 0.1` у нього трохи менше за 3. Для грошей є тип `decimal`, він рахує копійки точно.
+Зчитай ціну батончика і гроші в кишені. Виведи, скільки батончиків можна купити, і решту з двома знаками після крапки.
+--- in
+0.10
+0.30
+--- out
+Батончиків: 3
+Решта: 0.00
+--- hint
+decimal ціна = decimal.Parse(...);
+decimal гроші = ...
+int скільки = (int)(поділити);        // дробова частина зникне
+решта = гроші мінус витрачене
+вивести, решту через :F2
+--- sol
+decimal price = decimal.Parse(Console.ReadLine());
+decimal money = decimal.Parse(Console.ReadLine());
+int n = (int)(money / price);
+Console.WriteLine($"Батончиків: {n}");
+Console.WriteLine($"Решта: {money - n * price:F2}");
+--- tests
+12.35
+100
+===
+0.07
+0.70
+===
+5
+3
+--- wrong
+double price = double.Parse(Console.ReadLine());
+double money = double.Parse(Console.ReadLine());
+int n = (int)(money / price);
+Console.WriteLine($"Батончиків: {n}");
+Console.WriteLine($"Решта: {money - n * price:F2}");
+
+### podil-rakhunku | Split the Bill
+need: decimal
+Друзі ділять рахунок порівну. Кожен платить однаково, а копійки після ділення відкидають. Скільки через це бракує, доплачує останній.
+Зчитай суму рахунку й кількість друзів. Виведи, скільки платить кожен і скільки останній, з двома знаками після крапки.
+--- in
+100.00
+3
+--- out
+Кожен: 33.33
+Останній: 33.34
+--- hint
+частка = сума / друзі
+щоб відкинути зайве: помножити на 100, Math.Floor(...), поділити на 100
+останній = сума мінус те, що дали всі інші
+--- sol
+decimal total = decimal.Parse(Console.ReadLine());
+int n = int.Parse(Console.ReadLine());
+decimal each = Math.Floor(total / n * 100) / 100;
+decimal last = total - each * (n - 1);
+Console.WriteLine($"Кожен: {each:F2}");
+Console.WriteLine($"Останній: {last:F2}");
+--- tests
+10.00
+2
+===
+0.05
+3
+===
+999.99
+7
+===
+50
+1
+--- wrong
+- Math.Floor(total / n * 100) / 100
++ Math.Round(total / n, 2)
+
 == Подумати
 
 ### godynnyk | Clock Hands

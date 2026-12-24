@@ -43,6 +43,9 @@ static class Rules
             case "три команди виводу": return all.OfType<InvocationExpressionSyntax>().Count(i => i.Expression is MemberAccessExpressionSyntax { Name.Identifier.Text: "Write" or "WriteLine" }) >= 3;
             case "двовимірний масив": return all.OfType<ArrayRankSpecifierSyntax>().Any(r => r.Rank == 2);
             case "метод": return all.Any(n => n is LocalFunctionStatementSyntax || n is MethodDeclarationSyntax m && m.Identifier.Text != "Main");
+            case "метод у методі": return all.OfType<LocalFunctionStatementSyntax>().Any(f => f.Ancestors().Any(x => x is LocalFunctionStatementSyntax or ConstructorDeclarationSyntax || x is MethodDeclarationSyntax m && m.Identifier.Text != "Main"));
+            case "await foreach": return all.OfType<CommonForEachStatementSyntax>().Any(f => f.AwaitKeyword.Text == "await");
+            case "\"\"\"": return own.SelectMany(n => n.DescendantTokens()).Any(t => t.Kind() is SyntaxKind.SingleLineRawStringLiteralToken or SyntaxKind.MultiLineRawStringLiteralToken or SyntaxKind.InterpolatedSingleLineRawStringStartToken or SyntaxKind.InterpolatedMultiLineRawStringStartToken);
             case "конструктор": return all.Any(n => n is ConstructorDeclarationSyntax || n is TypeDeclarationSyntax { ParameterList: not null });
             case "властивість": return all.OfType<PropertyDeclarationSyntax>().Any();
             case "індексатор": return all.OfType<IndexerDeclarationSyntax>().Any();

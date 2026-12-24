@@ -1,0 +1,677 @@
+# Патерни
+== Створити
+
+### pat-fabryka | Monster Factory
+need: interface
+Коли по всій грі розкидано `new Spider()`, додати нового монстра важко. Фабрика це одне місце, яке знає, що створювати.
+Напиши:
+- інтерфейс `IMonster` з властивостями `Name` і `Hp` лише для читання;
+- класи `Spider` (`Павук`, 20), `Ghost` (`Привид`, 5) і `Dragon` (`Дракон`, 300);
+- `static class MonsterFactory` з методом `IMonster Create(string kind)`, де `kind` це `spider`, `ghost` або `dragon`. На невідоме слово кидає `ArgumentException`.
+--- main
+foreach (string kind in new[] { "ghost", "dragon", "spider" })
+{
+    IMonster m = MonsterFactory.Create(kind);
+    Console.WriteLine($"{m.Name}, {m.Hp} hp");
+}
+--- out
+Привид, 5 hp
+Дракон, 300 hp
+Павук, 20 hp
+--- start
+interface IMonster
+{
+
+}
+--- hint
+interface IMonster { string Name { get; } int Hp { get; } }
+class Spider : IMonster { ... }
+
+static class MonsterFactory
+{
+    public static IMonster Create(string kind)
+    {
+        слово -> новий об'єкт потрібного класу
+        жодне не підійшло -> throw new ArgumentException(...)
+    }
+}
+--- sol
+interface IMonster
+{
+    string Name { get; }
+    int Hp { get; }
+}
+
+class Spider : IMonster { public string Name => "Павук"; public int Hp => 20; }
+class Ghost : IMonster { public string Name => "Привид"; public int Hp => 5; }
+class Dragon : IMonster { public string Name => "Дракон"; public int Hp => 300; }
+
+static class MonsterFactory
+{
+    public static IMonster Create(string kind) => kind switch
+    {
+        "spider" => new Spider(),
+        "ghost" => new Ghost(),
+        "dragon" => new Dragon(),
+        _ => throw new ArgumentException("Невідомий монстр: " + kind)
+    };
+}
+--- tests
+Console.WriteLine(MonsterFactory.Create("spider") is Spider); Console.WriteLine(ReferenceEquals(MonsterFactory.Create("ghost"), MonsterFactory.Create("ghost")));
+===
+try { MonsterFactory.Create("unicorn"); Console.WriteLine("створено"); } catch (ArgumentException) { Console.WriteLine("ArgumentException"); }
+
+### pat-budivnyk | Pizza Builder
+Конструктор на вісім параметрів ніхто не запам'ятає. Будівник збирає об'єкт по кроках, і кроки можна писати ланцюжком.
+Напиши класи `Pizza` і `PizzaBuilder`. У будівника методи `Size(int cm)`, `Add(string topping)` і `Build()`. Якщо розмір не вказали, він 30. Піца без начинки не готова: `Build` кидає `InvalidOperationException`.
+`Pizza` вміє `ToString()`: `40 см: сир, гриби`. Готова піца не міняється, навіть якщо в будівника потім щось додати.
+--- main
+Pizza p = new PizzaBuilder().Size(40).Add("сир").Add("гриби").Build();
+Console.WriteLine(p);
+Console.WriteLine(new PizzaBuilder().Add("ананас").Build());
+--- out
+40 см: сир, гриби
+30 см: ананас
+--- start
+class Pizza
+{
+
+}
+
+class PizzaBuilder
+{
+
+}
+--- hint
+class PizzaBuilder
+{
+    розмір і список начинок
+
+    public PizzaBuilder Add(string topping)
+    {
+        запам'ятати
+        return this;               // тому можна писати далі через крапку
+    }
+    public Pizza Build()
+    {
+        перевірити; віддати нову Pizza з копією списку
+    }
+}
+--- sol
+class Pizza
+{
+    readonly int cm;
+    readonly List<string> toppings;
+    public Pizza(int cm, List<string> toppings) { this.cm = cm; this.toppings = toppings; }
+    public override string ToString() => $"{cm} см: {string.Join(", ", toppings)}";
+}
+
+class PizzaBuilder
+{
+    int cm = 30;
+    readonly List<string> toppings = new List<string>();
+
+    public PizzaBuilder Size(int cm) { this.cm = cm; return this; }
+    public PizzaBuilder Add(string topping) { toppings.Add(topping); return this; }
+    public Pizza Build()
+    {
+        if (toppings.Count == 0) throw new InvalidOperationException("Піца без начинки");
+        return new Pizza(cm, new List<string>(toppings));
+    }
+}
+--- tests
+try { Console.WriteLine(new PizzaBuilder().Size(50).Build()); } catch (InvalidOperationException) { Console.WriteLine("ще не готова"); }
+===
+var b = new PizzaBuilder().Add("сир"); var first = b.Build(); var second = b.Add("перець").Size(20).Build(); Console.WriteLine(first); Console.WriteLine(second);
+--- wrong
+- new Pizza(cm, new List<string>(toppings))
++ new Pizza(cm, toppings)
+
+### pat-dekorator | Enchanted Sword
+need: interface
+Чари можна накладати одні поверх інших. Робити клас на кожну суміш задовго: `FireSword`, `DoubleFireSword`... Декоратор це обгортка, яка сама схожа на зброю і тримає всередині іншу зброю.
+Напиши інтерфейс `IWeapon` з властивостями `Name` і `Damage` та класи:
+- `Sword`: `меч`, шкода 10;
+- `Fire(IWeapon weapon)`: додає 5 до шкоди, перед назвою пише `вогняний`;
+- `Double(IWeapon weapon)`: множить шкоду на 2, пише `подвійний`.
+--- main
+IWeapon w = new Double(new Fire(new Sword()));
+Console.WriteLine($"{w.Name}: {w.Damage}");
+w = new Fire(new Double(new Sword()));
+Console.WriteLine($"{w.Name}: {w.Damage}");
+--- out
+подвійний вогняний меч: 30
+вогняний подвійний меч: 25
+--- start
+interface IWeapon
+{
+
+}
+--- hint
+class Fire : IWeapon
+{
+    readonly IWeapon inner;         // те, що загорнули
+    конструктор запам'ятовує його
+    Name: своє слово і назва inner
+    Damage: шкода inner плюс 5
+}
+--- sol
+interface IWeapon
+{
+    string Name { get; }
+    int Damage { get; }
+}
+
+class Sword : IWeapon
+{
+    public string Name => "меч";
+    public int Damage => 10;
+}
+
+class Fire : IWeapon
+{
+    readonly IWeapon inner;
+    public Fire(IWeapon weapon) { inner = weapon; }
+    public string Name => "вогняний " + inner.Name;
+    public int Damage => inner.Damage + 5;
+}
+
+class Double : IWeapon
+{
+    readonly IWeapon inner;
+    public Double(IWeapon weapon) { inner = weapon; }
+    public string Name => "подвійний " + inner.Name;
+    public int Damage => inner.Damage * 2;
+}
+--- tests
+IWeapon w = new Sword(); Console.WriteLine(w.Name + " " + w.Damage);
+===
+IWeapon w = new Sword(); for (int i = 0; i < 3; i++) w = new Fire(w); Console.WriteLine(w.Name + " " + w.Damage);
+===
+IWeapon a = new Sword(), b = new Double(a); Console.WriteLine(a.Damage + " " + b.Damage);
+
+== Поведінка
+
+### pat-strategiia | Change of Plan
+need: interface
+Поведінку ворога можна винести в окремий об'єкт і міняти його посеред бою. Це стратегія: ворог не знає, як саме думає його голова.
+Усе відбувається на прямій, місце це число. Напиши:
+- інтерфейс `IBrain` з методом `int Next(int me, int hero)`: куди стати далі;
+- `Chase`: на крок ближче до героя, а якщо вже там, стоїть;
+- `Flee`: на крок далі від героя, а якщо стоять на одному місці, то праворуч;
+- клас `Enemy` з конструктором `Enemy(int position, IBrain brain)`, властивостями `Position` (лише для читання) і `Brain` та методом `Step(int hero)`.
+--- main
+var e = new Enemy(5, new Chase());
+e.Step(0);
+e.Step(0);
+Console.WriteLine(e.Position);
+e.Brain = new Flee();
+e.Step(0);
+Console.WriteLine(e.Position);
+--- out
+3
+4
+--- start
+interface IBrain
+{
+
+}
+--- hint
+class Chase : IBrain
+{
+    public int Next(int me, int hero) => me + Math.Sign(hero - me);    // Sign дає -1, 0 або 1
+}
+class Flee : IBrain { думай навпаки, окремо випадок me == hero }
+class Enemy
+{
+    Step: спитати Brain, куди йти
+}
+--- sol
+interface IBrain
+{
+    int Next(int me, int hero);
+}
+
+class Chase : IBrain
+{
+    public int Next(int me, int hero) => me + Math.Sign(hero - me);
+}
+
+class Flee : IBrain
+{
+    public int Next(int me, int hero) => me >= hero ? me + 1 : me - 1;
+}
+
+class Enemy
+{
+    public int Position { get; private set; }
+    public IBrain Brain { get; set; }
+
+    public Enemy(int position, IBrain brain) { Position = position; Brain = brain; }
+    public void Step(int hero) { Position = Brain.Next(Position, hero); }
+}
+--- tests
+var e = new Enemy(0, new Chase()); e.Step(0); Console.WriteLine(e.Position); e.Step(-3); Console.WriteLine(e.Position);
+===
+var e = new Enemy(2, new Flee()); e.Step(2); Console.WriteLine(e.Position); e.Step(10); e.Step(10); Console.WriteLine(e.Position);
+===
+Console.WriteLine(new Chase().Next(1, 9) + " " + new Flee().Next(1, 9));
+
+### pat-sposterihach | Weather Station
+need: interface
+ban: event
+Станція міряє температуру, а хто її слухає, не знає. Слухачі самі підписуються. На цьому тримаються події в C#, а тут зроби механізм руками.
+Напиши:
+- інтерфейс `IListener` з методом `void Update(int temperature)`;
+- клас `Station` з методами `Subscribe(IListener l)`, `Unsubscribe(IListener l)` і `Set(int temperature)`. `Set` повідомляє всіх за порядком підписки, але лише коли температура змінилась. На початку вона 0;
+- клас `Phone` з конструктором `Phone(string owner)`: виводить `Кит бачить 5`;
+- клас `Alarm`: виводить `Спека!`, якщо температура 35 або більше.
+--- main
+var station = new Station();
+var phone = new Phone("Кит");
+station.Subscribe(phone);
+station.Subscribe(new Alarm());
+station.Set(20);
+station.Set(20);
+station.Set(36);
+station.Unsubscribe(phone);
+station.Set(40);
+--- out
+Кит бачить 20
+Кит бачить 36
+Спека!
+Спека!
+--- start
+interface IListener
+{
+
+}
+--- hint
+class Station
+{
+    список слухачів і поточна температура
+
+    public void Set(int temperature)
+    {
+        та сама: вийти
+        запам'ятати, пройти списком і кожному викликати Update
+    }
+}
+--- sol
+interface IListener
+{
+    void Update(int temperature);
+}
+
+class Station
+{
+    readonly List<IListener> listeners = new List<IListener>();
+    int current;
+
+    public void Subscribe(IListener l) { listeners.Add(l); }
+    public void Unsubscribe(IListener l) { listeners.Remove(l); }
+    public void Set(int temperature)
+    {
+        if (temperature == current) return;
+        current = temperature;
+        foreach (var l in listeners) l.Update(temperature);
+    }
+}
+
+class Phone : IListener
+{
+    readonly string owner;
+    public Phone(string owner) { this.owner = owner; }
+    public void Update(int temperature) { Console.WriteLine($"{owner} бачить {temperature}"); }
+}
+
+class Alarm : IListener
+{
+    public void Update(int temperature) { if (temperature >= 35) Console.WriteLine("Спека!"); }
+}
+--- tests
+var s = new Station(); s.Subscribe(new Phone("А")); s.Subscribe(new Phone("Б")); s.Set(0); s.Set(-5); s.Set(0);
+===
+var s = new Station(); s.Set(35); s.Subscribe(new Alarm()); s.Set(35); s.Set(34); s.Set(35); s.Set(50);
+--- wrong
+- if (temperature >= 35)
++ if (temperature > 35)
+
+### pat-komanda | Undo and Redo
+need: interface, Stack
+Якщо кожна дія це об'єкт, який уміє себе зробити й скасувати, кнопки «назад» і «вперед» виходять самі.
+Редактор тримає слова. Команди:
+- `+ кіт`: дописати слово;
+- `-`: прибрати останнє слово (якщо слів немає, нічого не робити й не запам'ятовувати);
+- `назад`: скасувати останню дію;
+- `вперед`: повернути скасовану. Після нової дії повертати вже нічого.
+Після кожної команди виводь усі слова через пробіл або `(порожньо)`. Команда `кінець` завершує.
+--- in
++ чорний
++ кіт
+-
+назад
+назад
+вперед
+кінець
+--- out
+чорний
+чорний кіт
+чорний
+чорний кіт
+чорний
+чорний кіт
+--- hint
+interface IAction { void Do(); void Undo(); }
+class Add : IAction { ... }
+class Remove : IAction { запам'ятовує, яке слово прибрав }
+
+два стеки: зроблені й скасовані
+нова дія: Do, покласти в зроблені, скасовані очистити
+назад: зняти зі зроблених, Undo, покласти у скасовані
+вперед: навпаки
+--- sol
+var words = new List<string>();
+Stack<IAction> done = new(), undone = new();
+string line;
+while ((line = Console.ReadLine()) != "кінець")
+{
+    if (line == "назад") Move(done, undone, a => a.Undo());
+    else if (line == "вперед") Move(undone, done, a => a.Do());
+    else if (line == "-" && words.Count > 0) Run(new Remove(words));
+    else if (line != "-") Run(new Add(words, line[2..]));
+    Console.WriteLine(words.Count == 0 ? "(порожньо)" : string.Join(" ", words));
+}
+
+void Run(IAction a)
+{
+    a.Do();
+    done.Push(a);
+    undone.Clear();
+}
+void Move(Stack<IAction> from, Stack<IAction> to, Action<IAction> how)
+{
+    if (from.Count == 0) return;
+    IAction a = from.Pop();
+    how(a);
+    to.Push(a);
+}
+
+interface IAction
+{
+    void Do();
+    void Undo();
+}
+
+class Add : IAction
+{
+    readonly List<string> words;
+    readonly string word;
+    public Add(List<string> words, string word) { this.words = words; this.word = word; }
+    public void Do() { words.Add(word); }
+    public void Undo() { words.RemoveAt(words.Count - 1); }
+}
+
+class Remove : IAction
+{
+    readonly List<string> words;
+    string word;
+    public Remove(List<string> words) { this.words = words; }
+    public void Do() { word = words[^1]; words.RemoveAt(words.Count - 1); }
+    public void Undo() { words.Add(word); }
+}
+--- tests
+назад
+вперед
+-
+кінець
+===
++ а
++ б
+назад
++ в
+вперед
+кінець
+===
++ а
+-
+-
+назад
+назад
+назад
+вперед
+вперед
+кінець
+--- wrong
+- undone.Clear();
+
+### pat-stan | Turnstile
+need: interface
+ban: enum, switch
+Турнікет у метро поводиться по-різному залежно від стану. Замість купи `if` зроби кожен стан окремим класом, який відповідає на події і каже, який стан буде далі.
+Команди `монета` і `йти`, на початку зачинено:
+- зачинено, `монета`: виводить `Відчинено`, далі відчинено;
+- зачинено, `йти`: `Спершу монета`;
+- відчинено, `йти`: `Проходьте`, далі зачинено;
+- відчинено, `монета`: `Дякую, вже відчинено`.
+Команда `кінець` завершує.
+--- in
+йти
+монета
+монета
+йти
+йти
+кінець
+--- out
+Спершу монета
+Відчинено
+Дякую, вже відчинено
+Проходьте
+Спершу монета
+--- hint
+interface IState { IState Coin(); IState Go(); }
+class Closed : IState
+{
+    public IState Coin() { вивести; return new Open(); }
+    public IState Go() { вивести; return this; }
+}
+class Open : IState { ... }
+
+IState state = new Closed();
+state = state.Coin() або state.Go()
+--- sol
+IState state = new Closed();
+string cmd;
+while ((cmd = Console.ReadLine()) != "кінець")
+    state = cmd == "монета" ? state.Coin() : state.Go();
+
+interface IState
+{
+    IState Coin();
+    IState Go();
+}
+
+class Closed : IState
+{
+    public IState Coin() { Console.WriteLine("Відчинено"); return new Open(); }
+    public IState Go() { Console.WriteLine("Спершу монета"); return this; }
+}
+
+class Open : IState
+{
+    public IState Coin() { Console.WriteLine("Дякую, вже відчинено"); return this; }
+    public IState Go() { Console.WriteLine("Проходьте"); return new Closed(); }
+}
+--- tests
+монета
+йти
+монета
+йти
+кінець
+===
+йти
+йти
+кінець
+===
+монета
+монета
+монета
+кінець
+
+== Подумати
+
+### pat-kafe | Project: Cat Cafe
+tag: проєкт
+need: interface
+Збери докупи все: фабрику, обгортки, стратегію і скасування. Кафе приймає команди:
+- `замовити кава`: у меню `кава` 40, `чай` 30, `тістечко` 55. Виводить `+ кава 40`, а якщо такого немає, `Немає в меню`.
+- `додати молоко`: доливає в останнє замовлення `молоко` (10) або `сироп` (15). Виводить `+ кава, молоко 50`. Якщо замовлень ще немає або такої добавки не знають, виводить `Не вийде`.
+- `знижка студент`: мінус 20 % від рахунку; `знижка кіт`: мінус 50 грн, але рахунок не менший за 0; `знижка ні`: без знижки. Діє остання названа. Ця команда нічого не виводить.
+- `назад`: скасовує останнє вдале `замовити` або `додати`. Виводить `Скасовано` або `Нічого скасовувати`.
+- `рахунок`: виводить усе замовлене за порядком і `Разом: 88`.
+- `кінець`.
+Усі ціни цілі, для `студент` копійки відкидай.
+--- in
+замовити кава
+додати молоко
+замовити кекс
+замовити чай
+знижка студент
+рахунок
+назад
+рахунок
+кінець
+--- out
++ кава 40
++ кава, молоко 50
+Немає в меню
++ чай 30
+кава, молоко 50
+чай 30
+Разом: 64
+Скасовано
+кава, молоко 50
+Разом: 40
+--- hint
+interface IItem { string Name { get; } int Price { get; } }
+class Product : IItem      те, що в меню
+class Extra : IItem        обгортка: тримає інший IItem і додає своє
+
+знижка це Func<int, int> у змінній: стратегія
+для «назад» досить стека дій: Stack<Action>,
+кожна вдала команда кладе туди, як її скасувати
+--- sol
+var menu = new Dictionary<string, int> { ["кава"] = 40, ["чай"] = 30, ["тістечко"] = 55 };
+var extras = new Dictionary<string, int> { ["молоко"] = 10, ["сироп"] = 15 };
+var order = new List<IItem>();
+var undo = new Stack<Action>();
+Func<int, int> discount = sum => sum;
+
+string line;
+while ((line = Console.ReadLine()) != "кінець")
+{
+    string[] p = line.Split(' ');
+    if (p[0] == "замовити") Order(p[1]);
+    else if (p[0] == "додати") AddExtra(p[1]);
+    else if (p[0] == "знижка") discount = Discount(p[1]);
+    else if (p[0] == "назад") Undo();
+    else Bill();
+}
+
+void Order(string name)
+{
+    if (!menu.TryGetValue(name, out int price)) { Console.WriteLine("Немає в меню"); return; }
+    order.Add(new Product(name, price));
+    undo.Push(() => order.RemoveAt(order.Count - 1));
+    Console.WriteLine($"+ {Show(order[^1])}");
+}
+void AddExtra(string name)
+{
+    if (order.Count == 0 || !extras.TryGetValue(name, out int price)) { Console.WriteLine("Не вийде"); return; }
+    IItem before = order[^1];
+    order[^1] = new Extra(before, name, price);
+    undo.Push(() => order[^1] = before);
+    Console.WriteLine($"+ {Show(order[^1])}");
+}
+Func<int, int> Discount(string kind) => kind switch
+{
+    "студент" => sum => sum * 80 / 100,
+    "кіт" => sum => Math.Max(0, sum - 50),
+    _ => sum => sum
+};
+void Undo()
+{
+    if (undo.Count == 0) { Console.WriteLine("Нічого скасовувати"); return; }
+    undo.Pop()();
+    Console.WriteLine("Скасовано");
+}
+void Bill()
+{
+    foreach (var i in order) Console.WriteLine(Show(i));
+    Console.WriteLine($"Разом: {discount(order.Sum(i => i.Price))}");
+}
+string Show(IItem i) => $"{i.Name} {i.Price}";
+
+interface IItem
+{
+    string Name { get; }
+    int Price { get; }
+}
+
+class Product : IItem
+{
+    public string Name { get; }
+    public int Price { get; }
+    public Product(string name, int price) { Name = name; Price = price; }
+}
+
+class Extra : IItem
+{
+    readonly IItem inner;
+    readonly string name;
+    readonly int price;
+    public Extra(IItem inner, string name, int price) { this.inner = inner; this.name = name; this.price = price; }
+    public string Name => inner.Name + ", " + name;
+    public int Price => inner.Price + price;
+}
+--- tests
+додати молоко
+назад
+рахунок
+знижка кіт
+замовити чай
+рахунок
+замовити тістечко
+рахунок
+кінець
+===
+замовити кава
+додати молоко
+додати сироп
+додати цукор
+назад
+рахунок
+назад
+назад
+назад
+рахунок
+кінець
+===
+замовити тістечко
+знижка студент
+знижка кіт
+рахунок
+знижка студент
+рахунок
+знижка ні
+рахунок
+кінець
+===
+замовити чай
+додати сироп
+знижка студент
+рахунок
+додати сироп
+додати молоко
+рахунок
+кінець

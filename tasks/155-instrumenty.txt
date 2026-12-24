@@ -1,0 +1,577 @@
+# Інструменти програміста
+== Регулярні вирази
+
+### regex-nik | Valid Nickname
+need: Regex
+Нік дозволено такий: лише латинські літери, цифри й `_`, перша обов'язково літера, довжина від 3 до 12 знаків.
+Зчитуй ніки, поки не прийде `кінець`, і для кожного виведи `так` або `ні`. Усе правило вміщається в один регулярний вираз.
+--- in
+Murko_7
+7cats
+ab
+кінець
+--- out
+так
+ні
+ні
+--- start
+using System.Text.RegularExpressions;
+--- hint
+while (нік не "кінець")
+    Regex.IsMatch(nick, @"^...$") ? "так" : "ні"
+шматки виразу:
+[A-Za-z]      одна латинська літера
+[A-Za-z0-9_]  літера, цифра або _
+{a,b}         попереднє від a до b разів
+^ і $         початок і кінець, щоб перевірити весь нік
+--- sol
+using System.Text.RegularExpressions;
+
+string nick;
+while ((nick = Console.ReadLine()) != "кінець")
+    Console.WriteLine(Regex.IsMatch(nick, @"^[A-Za-z][A-Za-z0-9_]{2,11}$") ? "так" : "ні");
+--- tests
+abc
+abcdefghijkl
+abcdefghijklm
+кінець
+===
+Мурко
+a b c
+cat!
+_cat
+кінець
+===
+C3PO
+r2__d2
+Catик
+кінець
+--- wrong
+- {2,11}$
++ {2,11}
+===
+- [A-Za-z0-9_]{2,11}
++ \w{2,11}
+===
+- {2,11}
++ {3,12}
+
+### regex-chysla | Numbers in the Noise
+need: Regex
+У рядку змішані слова й числа. Знайди всі цілі числа, також від'ємні. Виведи їх через пробіл, а нижче їхню суму.
+--- in
+у печері 3 павуки, 12 монет і -5 градусів
+--- out
+3 12 -5
+Сума: 10
+--- start
+using System.Text.RegularExpressions;
+--- hint
+var numbers = Regex.Matches(text, вираз).Select(m => int.Parse(m.Value))
+у виразі:
+-?   мінус, якого може й не бути
+\d   одна цифра
++    одна або більше
+--- sol
+using System.Text.RegularExpressions;
+
+string text = Console.ReadLine();
+var numbers = Regex.Matches(text, @"-?\d+").Select(m => int.Parse(m.Value)).ToList();
+Console.WriteLine(string.Join(" ", numbers));
+Console.WriteLine($"Сума: {numbers.Sum()}");
+--- tests
+100
+===
+hp=75,mana=-20;xp=1500
+===
+чисел тут немає
+===
+кімната12поверх3
+--- wrong
+- -?\d+
++ \d+
+
+### regex-log | Battle Log
+need: Regex, Groups
+Журнал бою записано так: `[12:05] Мурко завдав 15`. Трапляються й інші рядки, їх пропускай.
+Для кожного удару виведи `12:05 Мурко 15`, а після слова `кінець` загальну шкоду. Дістань час, ім'я й число групами: це шматки виразу в круглих дужках.
+--- in
+[12:05] Мурко завдав 15
+[12:06] почався дощ
+[12:07] Кит завдав 8
+кінець
+--- out
+12:05 Мурко 15
+12:07 Кит 8
+Разом: 23
+--- start
+using System.Text.RegularExpressions;
+--- hint
+Match m = Regex.Match(line, @"^\[(час)\] (ім'я) завдав (число)$");
+if (m.Success)
+    m.Groups[1].Value, m.Groups[2].Value, ...
+\[ і \] це самі дужки, а не набір літер
+\w+ це слово
+--- sol
+using System.Text.RegularExpressions;
+
+int total = 0;
+string line;
+while ((line = Console.ReadLine()) != "кінець")
+{
+    Match m = Regex.Match(line, @"^\[(\d\d:\d\d)\] (\w+) завдав (\d+)$");
+    if (!m.Success) continue;
+    int damage = int.Parse(m.Groups[3].Value);
+    total += damage;
+    Console.WriteLine($"{m.Groups[1].Value} {m.Groups[2].Value} {damage}");
+}
+Console.WriteLine($"Разом: {total}");
+--- tests
+кінець
+===
+[00:00] А завдав 1
+[00:00] А завдав багато
+Мурко завдав 5
+[23:59] Б завдав 1000
+кінець
+===
+[10:10] Кит завдав 7 і втік
+[10:11] Кит завдав 7
+кінець
+
+### regex-telefon | Hide the Phone
+need: Regex, Replace
+У чаті хтось пише номери телефонів. Сховай середину: `+380671234567` має стати `+380*****4567`. Решту тексту не чіпай, номерів у рядку може бути кілька.
+Номер це `+380` і рівно дев'ять цифр. У заміні `$1` означає те, що знайшла перша група.
+--- in
+пиши на +380671234567, я вдома
+--- out
+пиши на +380*****4567, я вдома
+--- start
+using System.Text.RegularExpressions;
+--- hint
+Regex.Replace(text, @"\+380 п'ять цифр (чотири цифри)", "+380*****$1")
+\d{5} це рівно п'ять цифр
+\+ це сам плюс
+--- sol
+using System.Text.RegularExpressions;
+
+string text = Console.ReadLine();
+Console.WriteLine(Regex.Replace(text, @"\+380\d{5}(\d{4})", "+380*****$1"));
+--- tests
++380501112233 або +380939998877
+===
+подзвони, номер знаєш
+===
+номер +38067123 якийсь короткий
+===
+ціна +380 гривень, а код 380501112233
+--- wrong
+- \d{5}(\d{4})
++ \d*(\d{4})
+
+== Рефлексія й атрибути
+
+### refl-vlastyvosti | What's Inside
+need: GetProperties
+Рефлексія дозволяє програмі роздивитися власні класи. Так працює, наприклад, запис у JSON: він не знає твого класу наперед.
+Напиши `static class Inspector` з методом `Show(object o)`. Він виводить назву класу, а нижче кожну властивість: `Name = Мурко`. Метод має підходити будь-якому об'єкту. Класи `Cat` і `Sword` уже є, їх не міняй.
+--- main
+Inspector.Show(new Cat { Name = "Мурко", Lives = 9 });
+Inspector.Show(new Sword { Damage = 12 });
+--- out
+Cat
+Name = Мурко
+Lives = 9
+Sword
+Damage = 12
+--- start
+static class Inspector
+{
+
+}
+
+class Cat
+{
+    public string Name { get; set; }
+    public int Lives { get; set; }
+}
+
+class Sword
+{
+    public int Damage { get; set; }
+}
+--- hint
+public static void Show(object o)
+{
+    Type type = o.GetType();
+    вивести type.Name
+    foreach (var p in type.GetProperties())
+        вивести p.Name і p.GetValue(o)
+}
+--- sol
+static class Inspector
+{
+    public static void Show(object o)
+    {
+        Type type = o.GetType();
+        Console.WriteLine(type.Name);
+        foreach (var p in type.GetProperties())
+            Console.WriteLine($"{p.Name} = {p.GetValue(o)}");
+    }
+}
+
+class Cat
+{
+    public string Name { get; set; }
+    public int Lives { get; set; }
+}
+
+class Sword
+{
+    public int Damage { get; set; }
+}
+--- tests
+Inspector.Show(new Cat { Name = "Кит", Lives = 0 });
+===
+Inspector.Show(new KeyValuePair<string, int>("золото", 5));
+
+### refl-komandy | Call by Name
+need: GetMethod, Invoke
+Клас `Robot` уже є. Зчитуй команди, поки не прийде `кінець`, і викликай метод робота з такою назвою. Кожен метод повертає рядок, виведи його. Якщо такого методу немає, виведи `Не вмію: Fly`.
+Ніяких `if` на кожну команду: коли роботу допишуть новий метод, твій код має працювати без змін.
+--- in
+Jump
+Fly
+Sleep
+кінець
+--- out
+Стрибаю
+Не вмію: Fly
+Хррр
+--- start
+class Robot
+{
+    public string Jump() => "Стрибаю";
+    public string Run() => "Біжу";
+    public string Sleep() => "Хррр";
+}
+--- hint
+var robot = new Robot();
+while (команда не "кінець")
+{
+    var method = typeof(Robot).GetMethod(команда);
+    null: не вміє
+    інакше: method.Invoke(robot, null)
+}
+--- sol
+var robot = new Robot();
+string cmd;
+while ((cmd = Console.ReadLine()) != "кінець")
+{
+    var method = typeof(Robot).GetMethod(cmd);
+    Console.WriteLine(method == null ? $"Не вмію: {cmd}" : method.Invoke(robot, null));
+}
+
+class Robot
+{
+    public string Jump() => "Стрибаю";
+    public string Run() => "Біжу";
+    public string Sleep() => "Хррр";
+}
+--- tests
+Run
+Run
+Jump
+кінець
+===
+jump
+Dance
+кінець
+
+### refl-atrybut | Label on a Property
+need: Attribute, GetCustomAttribute
+Атрибут це наліпка в квадратних дужках: сама нічого не робить, але її можна прочитати рефлексією.
+Клас `Hero` уже має наліпки `[Max(100)]`, та самого атрибута ще немає, тому код не компілюється. Напиши:
+- клас `MaxAttribute` з конструктором від одного цілого числа і властивістю `Value`;
+- `static class Checker` з методом `List<string> Broken(object o)`: назви властивостей, у яких число більше за дозволене. Властивості без наліпки не перевіряються.
+--- main
+var h = new Hero { Hp = 150, Mana = 20, Gold = 9999 };
+Console.WriteLine(string.Join(", ", Checker.Broken(h)));
+h.Mana = 51;
+Console.WriteLine(string.Join(", ", Checker.Broken(h)));
+--- out
+Hp
+Hp, Mana
+--- start
+using System.Reflection;
+
+class Hero
+{
+    [Max(100)] public int Hp { get; set; }
+    [Max(50)] public int Mana { get; set; }
+    public int Gold { get; set; }
+}
+--- hint
+class MaxAttribute : Attribute
+{
+    властивість Value і конструктор
+}
+
+static class Checker
+{
+    foreach (var p in o.GetType().GetProperties())
+    {
+        var max = p.GetCustomAttribute<MaxAttribute>();
+        якщо max не null і (int)p.GetValue(o) завелике, додати назву
+    }
+}
+--- sol
+using System.Reflection;
+
+class MaxAttribute : Attribute
+{
+    public int Value { get; }
+    public MaxAttribute(int value) { Value = value; }
+}
+
+static class Checker
+{
+    public static List<string> Broken(object o)
+    {
+        var bad = new List<string>();
+        foreach (var p in o.GetType().GetProperties())
+        {
+            var max = p.GetCustomAttribute<MaxAttribute>();
+            if (max != null && (int)p.GetValue(o) > max.Value) bad.Add(p.Name);
+        }
+        return bad;
+    }
+}
+
+class Hero
+{
+    [Max(100)] public int Hp { get; set; }
+    [Max(50)] public int Mana { get; set; }
+    public int Gold { get; set; }
+}
+--- tests
+Console.WriteLine(Checker.Broken(new Hero { Hp = 100, Mana = 50 }).Count);
+===
+Console.WriteLine(Checker.Broken("просто рядок").Count);
+===
+Console.WriteLine(new MaxAttribute(7).Value);
+--- wrong
+- (int)p.GetValue(o) > max.Value
++ (int)p.GetValue(o) >= max.Value
+
+== Юніт-тести
+
+### test-shkoda | Catch the Bug
+Юніт-тест це маленький код, який перевіряє інший код. Тепер навпаки: код гри вже є, а ти пишеш перевірку.
+Правило гри: шкода це атака мінус броня, але не менше 1.
+Напиши `static class DamageTests` з методом `bool Pass(Func<int, int, int> damage)`. Він кілька разів викликає `damage(атака, броня)` і звіряє з тим, що має вийти за правилом. Усе збіглося: `true`. Перевірка мусить пропустити правильну формулу й упіймати кожну зламану.
+--- main
+int Good(int attack, int armor) => Math.Max(1, attack - armor);
+int NoLimit(int attack, int armor) => attack - armor;
+int NoArmor(int attack, int armor) => Math.Max(1, attack);
+Console.WriteLine($"правильна: {DamageTests.Pass(Good)}");
+Console.WriteLine($"без межі: {DamageTests.Pass(NoLimit)}");
+Console.WriteLine($"без броні: {DamageTests.Pass(NoArmor)}");
+--- out
+правильна: True
+без межі: False
+без броні: False
+--- start
+static class DamageTests
+{
+
+}
+--- hint
+public static bool Pass(Func<int, int, int> damage)
+{
+    звичайний удар: порахуй на папері, що має вийти, і порівняй
+    броня більша за атаку
+    броня дорівнює атаці
+    щось не збіглося: return false
+}
+--- sol
+static class DamageTests
+{
+    public static bool Pass(Func<int, int, int> damage)
+    {
+        if (damage(10, 3) != 7) return false;
+        if (damage(3, 10) != 1) return false;
+        if (damage(5, 5) != 1) return false;
+        if (damage(8, 0) != 8) return false;
+        return true;
+    }
+}
+--- tests
+Console.WriteLine(DamageTests.Pass((a, b) => Math.Max(0, a - b)));
+===
+Console.WriteLine(DamageTests.Pass((a, b) => Math.Max(1, Math.Abs(a - b)))); Console.WriteLine(DamageTests.Pass((a, b) => 1));
+===
+Console.WriteLine(DamageTests.Pass((a, b) => a - b < 1 ? 1 : a - b)); Console.WriteLine(DamageTests.Pass((a, b) => Math.Max(1, a + b)));
+--- wrong
+- if (damage(3, 10) != 1) return false;
+- if (damage(5, 5) != 1) return false;
+
+### test-mezhi | Bugs Live on the Edge
+Найчастіше помиляються рівно на межі: `>` замість `>=`. Тому тест перевіряє не середину, а край і сусіда поруч.
+Доставка коштує 60 грн. Для замовлень від 300 грн вона 30 грн, а від 1000 грн безкоштовна. Рівно 300 і рівно 1000 це вже дешевший варіант.
+Напиши `static class DeliveryTests` з методом `bool Pass(Func<int, int> price)`: функція отримує суму замовлення й повертає ціну доставки. Пропусти правильну, упіймай усі зламані.
+--- main
+int Good(int sum) => sum >= 1000 ? 0 : sum >= 300 ? 30 : 60;
+int Edge(int sum) => sum > 1000 ? 0 : sum >= 300 ? 30 : 60;
+Console.WriteLine($"правильна: {DeliveryTests.Pass(Good)}");
+Console.WriteLine($"помилка на межі: {DeliveryTests.Pass(Edge)}");
+--- out
+правильна: True
+помилка на межі: False
+--- start
+static class DeliveryTests
+{
+
+}
+--- hint
+public static bool Pass(Func<int, int> price)
+{
+    для кожної межі дві перевірки:
+    останнє число до неї і перше число на ній
+    return чи все збіглося
+}
+--- sol
+static class DeliveryTests
+{
+    public static bool Pass(Func<int, int> price)
+    {
+        return price(0) == 60 && price(299) == 60
+            && price(300) == 30 && price(999) == 30
+            && price(1000) == 0 && price(5000) == 0;
+    }
+}
+--- tests
+Console.WriteLine(DeliveryTests.Pass(s => s >= 1000 ? 0 : s > 300 ? 30 : 60));
+===
+Console.WriteLine(DeliveryTests.Pass(s => s >= 999 ? 0 : s >= 300 ? 30 : 60)); Console.WriteLine(DeliveryTests.Pass(s => s >= 1000 ? 0 : s >= 299 ? 30 : 60));
+===
+Console.WriteLine(DeliveryTests.Pass(s => s < 300 ? 60 : s < 1000 ? 30 : 0)); Console.WriteLine(DeliveryTests.Pass(s => s >= 300 ? 30 : 60));
+--- wrong
+- price(299) == 60
++ price(200) == 60
+===
+- price(999) == 30
++ price(500) == 30
+
+### test-zvit | Test Report
+У справжніх проєктах тести запускає готова бібліотека й друкує звіт. Зроби свою маленьку.
+Напиши клас `Report`:
+- `Equal(string name, object expected, object actual)`: якщо значення рівні, виводить `добре: додавання`, інакше `погано: додавання, чекали 5, вийшло 4`. Замість `null` у тексті пиши `null`.
+- `Finish()`: виводить `Пройшло 1 з 2`.
+--- main
+var r = new Report();
+r.Equal("додавання", 5, 2 + 3);
+r.Equal("ім'я", "Кит", "кит");
+r.Finish();
+--- out
+добре: додавання
+погано: ім'я, чекали Кит, вийшло кит
+Пройшло 1 з 2
+--- start
+class Report
+{
+
+}
+--- hint
+class Report
+{
+    два лічильники: усього і вдалих
+
+    Equal: порівнювати через Equals(expected, actual),
+           бо == для object дивиться, чи це той самий об'єкт
+    Finish: вивести підсумок
+}
+--- sol
+class Report
+{
+    int all, good;
+
+    public void Equal(string name, object expected, object actual)
+    {
+        all++;
+        if (Equals(expected, actual))
+        {
+            good++;
+            Console.WriteLine($"добре: {name}");
+        }
+        else Console.WriteLine($"погано: {name}, чекали {expected ?? "null"}, вийшло {actual ?? "null"}");
+    }
+
+    public void Finish()
+    {
+        Console.WriteLine($"Пройшло {good} з {all}");
+    }
+}
+--- tests
+var r = new Report(); r.Equal("порожнє", null, null); r.Equal("не порожнє", null, 5); r.Equal("зникло", 5, null); r.Finish();
+===
+new Report().Finish();
+===
+var r = new Report(); r.Equal("типи", 1, 1.0); r.Equal("пара", (1, "а"), (1, "а")); r.Finish();
+--- wrong
+- if (Equals(expected, actual))
++ if (expected == actual)
+===
+- if (Equals(expected, actual))
++ if (expected.Equals(actual))
+
+### test-vyniatok | It Must Fail
+need: try, generic
+Буває, що правильна поведінка це помилка: від'ємна ціна мусить кинути виняток. Таке теж перевіряють.
+Напиши `static class Check` з методом `string Throws<T>(Action code)`, де `T` це виняток. Він запускає `code` і повертає:
+- `добре`, якщо вилетів `T` або його нащадок;
+- `нічого не сталось`, якщо код відпрацював спокійно;
+- `інша помилка: FormatException`, якщо вилетіло щось не те.
+--- main
+Console.WriteLine(Check.Throws<ArgumentException>(() => throw new ArgumentException("ціна")));
+Console.WriteLine(Check.Throws<ArgumentException>(() => { }));
+Console.WriteLine(Check.Throws<ArgumentException>(() => int.Parse("сім")));
+--- out
+добре
+нічого не сталось
+інша помилка: FormatException
+--- start
+static class Check
+{
+
+}
+--- hint
+public static string Throws<T>(Action code) where T : Exception
+{
+    try { запустити; дійшли сюди, отже все спокійно }
+    catch (T) { ... }
+    catch (Exception e) { e.GetType().Name }
+}
+--- sol
+static class Check
+{
+    public static string Throws<T>(Action code) where T : Exception
+    {
+        try
+        {
+            code();
+            return "нічого не сталось";
+        }
+        catch (T) { return "добре"; }
+        catch (Exception e) { return "інша помилка: " + e.GetType().Name; }
+    }
+}
+--- tests
+Console.WriteLine(Check.Throws<ArgumentException>(() => throw new ArgumentOutOfRangeException()));
+===
+Console.WriteLine(Check.Throws<InvalidOperationException>(() => new Queue<int>().Dequeue())); Console.WriteLine(Check.Throws<InvalidOperationException>(() => { int[] a = new int[1]; a[a.Length]++; }));
+--- wrong
+- catch (T) { return "добре"; }
+- catch (Exception e) { return "інша помилка: " + e.GetType().Name; }
++ catch (Exception e) { return e.GetType() == typeof(T) ? "добре" : "інша помилка: " + e.GetType().Name; }

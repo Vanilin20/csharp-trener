@@ -39,3 +39,23 @@ Console.WriteLine(char.IsDigit(s[1]));   // є IsLetter, IsUpper, IsLower
 Console.WriteLine(char.ToLower(s[2]));
 Console.WriteLine(s[0] - 'a');           // відстань від літери a
 Console.WriteLine((char)('a' + 3));      // число назад у літеру
+
+== Сирі рядки
+Між потрійними лапками `"""` текст береться як є: ні лапки, ні `\` ховати не треба. Відступ, з яким стоять останні лапки, відрізається від кожного рядка.
+--- code
+Console.WriteLine("""
+    Шлях: C:\games\cat
+    Він сказав: "няв"
+        а цей рядок із відступом
+    """);
+---
+Зі вставками ставлять `$`. Якщо фігурні дужки потрібні в самому тексті, пишуть `$$`, і тоді вставка це `{{...}}`.
+--- code
+string name = "Ада";
+int age = 5;
+Console.WriteLine($"""
+    Ім'я: "{name}"
+    """);
+Console.WriteLine($$"""
+    { "age": {{age}} }
+    """);

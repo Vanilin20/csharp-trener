@@ -432,6 +432,262 @@ Console.WriteLine(st.Pop());
 ===
 5 1 2 + 4 * + 3 -
 
+== PriorityQueue
+
+### pq-likar | Emergency Room
+need: PriorityQueue
+До лікаря йдуть не за чергою, а за тяжкістю: 1 найважче. Якщо тяжкість однакова, першим іде той, хто раніше прийшов.
+Кожен рядок це ім'я й тяжкість, останній рядок `кінець`. Виведи імена в порядку прийому.
+`PriorityQueue` віддає елемент із найменшим пріоритетом, але не обіцяє порядку серед однакових. Пріоритет може бути парою в дужках: `(тяжкість, номер)`.
+--- in
+Жук 3
+Мурко 1
+Кит 3
+кінець
+--- out
+Мурко
+Жук
+Кит
+--- hint
+var q = new PriorityQueue<string, (int, int)>();
+int number = 0;
+while (рядок не "кінець")
+    q.Enqueue(ім'я, (тяжкість, number++));
+while (q.Count > 0)
+    вивести q.Dequeue()
+--- sol
+var q = new PriorityQueue<string, (int, int)>();
+int number = 0;
+string line;
+while ((line = Console.ReadLine()) != "кінець")
+{
+    string[] p = line.Split(' ');
+    q.Enqueue(p[0], (int.Parse(p[1]), number++));
+}
+while (q.Count > 0) Console.WriteLine(q.Dequeue());
+--- tests
+А 2
+Б 2
+В 2
+Г 2
+Ґ 2
+Д 1
+Е 2
+кінець
+===
+Один 5
+кінець
+===
+А 10
+Б 9
+В 2
+кінець
+--- wrong
+- (int.Parse(p[1]), number++)
++ (int.Parse(p[1]), 0)
+
+### pq-krashchi | Top Scores Only
+need: PriorityQueue
+ban: Sort, OrderBy, OrderByDescending, Order, OrderDescending, Max
+Очок прийшло дуже багато, а в таблиці рекордів місця лише на `k`. Зберігати й сортувати все не треба: тримай у черзі `k` найбільших, а коли їх стає більше, викидай найменше.
+Перший рядок це `k`, другий це очки через пробіл. Виведи `k` найкращих від більшого до меншого. Якщо очок менше, ніж `k`, виведи всі.
+--- in
+3
+5 1 9 7 3 9
+--- out
+9 9 7
+--- hint
+foreach (очки x)
+{
+    покласти x із пріоритетом x
+    if (у черзі більше ніж k) викинути найменше
+}
+дістати всі у List: вони йдуть від меншого
+перевернути й вивести через пробіл
+--- sol
+int k = int.Parse(Console.ReadLine());
+var q = new PriorityQueue<int, int>();
+foreach (string s in Console.ReadLine().Split(' '))
+{
+    int x = int.Parse(s);
+    q.Enqueue(x, x);
+    if (q.Count > k) q.Dequeue();
+}
+var best = new List<int>();
+while (q.Count > 0) best.Add(q.Dequeue());
+best.Reverse();
+Console.WriteLine(string.Join(" ", best));
+--- tests
+2
+10
+===
+1
+-5 -2 -9
+===
+4
+1 2 3 4 5 6 7 8
+--- wrong
+- best.Reverse();
+
+== SortedDictionary і LinkedList
+
+### sorted-shchodennyk | Quest Diary
+need: SortedDictionary
+ban: Sort, OrderBy, Order
+Записи щоденника переплутались. `SortedDictionary` сам тримає ключі за порядком, тож сортувати нічого не доведеться.
+Перше число це кількість записів, далі рядки `день подія`. Виведи дні від першого до останнього, події одного дня через кому в тому порядку, в якому вони прийшли.
+--- in
+4
+3 бій
+1 старт
+3 скарб
+2 сон
+--- out
+День 1: старт
+День 2: сон
+День 3: бій, скарб
+--- hint
+var days = new SortedDictionary<int, List<string>>();
+for (кожен запис)
+{
+    if (такого дня ще немає) створити для нього список
+    додати подію
+}
+foreach (var d in days)
+    вивести d.Key і події через string.Join
+--- sol
+int n = int.Parse(Console.ReadLine());
+var days = new SortedDictionary<int, List<string>>();
+for (int i = 0; i < n; i++)
+{
+    string[] p = Console.ReadLine().Split(' ', 2);
+    int day = int.Parse(p[0]);
+    if (!days.ContainsKey(day)) days[day] = new List<string>();
+    days[day].Add(p[1]);
+}
+foreach (var d in days) Console.WriteLine($"День {d.Key}: {string.Join(", ", d.Value)}");
+--- tests
+1
+100 фінал
+===
+5
+10 десятий
+9 дев'ятий
+-1 до гри
+9 ще один
+10 і ще
+--- wrong
+- new SortedDictionary<int, List<string>>()
++ new SortedDictionary<int, List<string>>(Comparer<int>.Create((a, b) => b - a))
+
+### sorted-misce | Free Seat
+need: SortedSet
+У кінотеатрі місця від 1 до `n`, усі вільні. Команди:
+- `сісти`: глядач сідає на вільне місце з найменшим номером. Виведи `Місце 1` або `Немає місць`.
+- `встати 3`: місце 3 знову вільне.
+- `кінець`: сеанс закінчився.
+`SortedSet` це множина, яка завжди знає свій найменший елемент: `Min`.
+--- in
+2
+сісти
+сісти
+сісти
+встати 1
+сісти
+кінець
+--- out
+Місце 1
+Місце 2
+Немає місць
+Місце 1
+--- hint
+var free = new SortedSet<int>();
+заповнити числами від 1 до n
+while (команда не "кінець")
+{
+    if (команда "сісти")
+        вільних немає, або вивести free.Min і прибрати його
+    else
+        повернути номер у free
+}
+--- sol
+int n = int.Parse(Console.ReadLine());
+var free = new SortedSet<int>();
+for (int i = 1; i <= n; i++) free.Add(i);
+string cmd;
+while ((cmd = Console.ReadLine()) != "кінець")
+{
+    if (cmd != "сісти") { free.Add(int.Parse(cmd.Split(' ')[1])); continue; }
+    if (free.Count == 0) { Console.WriteLine("Немає місць"); continue; }
+    int seat = free.Min;
+    free.Remove(seat);
+    Console.WriteLine($"Місце {seat}");
+}
+--- tests
+4
+сісти
+сісти
+сісти
+встати 2
+встати 1
+сісти
+сісти
+сісти
+кінець
+===
+0
+сісти
+кінець
+
+### linked-hurtok | Hot Potato
+need: LinkedList
+Гравці стоять колом. Рахують від першого, і кожен `k`-й вибуває, а лічба йде далі з наступного. Так до одного переможця.
+Перший рядок це імена через пробіл, другий це `k`. Виведи тих, хто вибуває, а потім переможця.
+У `LinkedList` кожен елемент знає сусіда: `вузол.Next`. Після останнього там `null`, тоді треба вернутися до `First`. Прибрати вузол можна миттєво, нічого не зсуваючи.
+--- in
+Жук Кит Мурко Соля
+2
+--- out
+Кит
+Соля
+Мурко
+Переможець: Жук
+--- hint
+var ring = new LinkedList<string>(імена);
+var cur = ring.First;
+while (гравців більше ніж один)
+{
+    k - 1 раз перейти до наступного (або до First)
+    запам'ятати наступного після cur
+    вивести cur.Value, прибрати cur
+    cur = наступний
+}
+--- sol
+var ring = new LinkedList<string>(Console.ReadLine().Split(' '));
+int k = int.Parse(Console.ReadLine());
+var cur = ring.First;
+while (ring.Count > 1)
+{
+    for (int i = 1; i < k; i++) cur = cur.Next ?? ring.First;
+    var next = cur.Next ?? ring.First;
+    Console.WriteLine(cur.Value);
+    ring.Remove(cur);
+    cur = next;
+}
+Console.WriteLine("Переможець: " + ring.First.Value);
+--- tests
+А Б В Г Ґ
+3
+===
+Один
+5
+===
+А Б В
+1
+===
+А Б
+7
+
 == Подумати
 
 ### labiryn | Shortest Path

@@ -56,6 +56,21 @@ class Circle
     }
 }
 
+== init і required
+`init` замість `set`: значення можна дати лише у фігурних дужках під час створення, далі властивість тільки читають. `required`: без цієї властивості об'єкт не створити, компілятор не дасть.
+--- code
+var p = new Pet { Name = "Рудик", Age = 2 };
+Console.WriteLine($"{p.Name}, {p.Age}");
+Console.WriteLine(new Pet { Name = "Сніжка" }.Age);
+// p.Age = 3;          помилка: init
+// new Pet();          помилка: немає Name
+
+class Pet
+{
+    public required string Name { get; init; }
+    public int Age { get; init; } = 1;
+}
+
 == static
 `static` належить самому класу, а не об'єкту, тому він один на всіх. Звертаються через назву класу.
 --- code
@@ -68,6 +83,28 @@ class Ticket
     public static int Sold;                  // одне на всі квитки
     public Ticket() { Sold++; }
     public static int Price() => 100;
+}
+
+== partial і namespace
+`partial` дозволяє писати один клас кількома шматками. Усі шматки мають стояти в одному проєкті й мати однакову назву.
+`namespace` це прізвище для класів: дві однакові назви в різних просторах не заважають одна одній. Повне ім'я пишуть через крапку, а `using` дозволяє писати коротко.
+--- code
+using Zoo;
+
+var cat = new Cat();                 // це Zoo.Cat, бо зверху using
+cat.Say();
+cat.Sleep();
+Console.WriteLine(new Toys.Cat().Price);
+
+namespace Zoo
+{
+    partial class Cat { public void Say() { Console.WriteLine("няв"); } }
+    partial class Cat { public void Sleep() { Console.WriteLine("хррр"); } }
+}
+
+namespace Toys
+{
+    class Cat { public int Price = 250; }
 }
 
 == Об'єкти разом

@@ -40,6 +40,7 @@ foreach (var file in Directory.GetFiles(dir, "*.txt").OrderBy(f => f, StringComp
         {
             // Заготовка з Main: у ній та сама задача має розв'язуватися, а сама вона умови не виконує.
             bool cls = t.Tests[0].Main != null; string sample = cls ? t.Tests[0].Main : null; t.Start = Starter.Wrap(t.Start, sample);
+            if (Starter.Wrap(t.Sol, sample).Contains("async Task Main(")) t.Start = t.Start.Replace("static void Main(", "static async Task Main("); // без цього await у Main не спрацює
             var w = await Engine.Run(new Request { Code = Starter.Wrap(t.Sol, sample), Need = t.Need, Ban = t.Ban, Tests = [t.Tests[0], t.Tests[^1]] });
             if (w.Status != "ok") Bad("розв'язок у Main не проходить: " + w.Status + " " + string.Join("; ", w.Problems.Select(p => p.Line + " " + p.Text)) + w.Tests.LastOrDefault()?.Error + "\n" + Starter.Wrap(t.Sol, sample));
         }
@@ -230,6 +231,16 @@ static class SelfTest
         await Rule("switch за типом те саме, що is", "is", "object o = 1; Console.WriteLine(o switch { int n => n, _ => 0 });", true);
         await Rule("лише інший порядок виводу", "обмін змінних", "string a = \"а\", b = \"б\"; Console.WriteLine(b + a);", false);
         await Rule("обмін кортежем", "обмін змінних", "string a = \"а\", b = \"б\"; (a, b) = (b, a); Console.WriteLine(a + b);", true);
+        await Rule("звичайний метод програми", "метод у методі", "A(); void A() { Console.WriteLine(1); }", false);
+        await Rule("метод стоїть усередині іншого", "метод у методі", "A(); void A() { B(); void B() { Console.WriteLine(1); } }", true);
+        await Rule("метод усередині методу класу", "метод у методі", "K.A(); static class K { public static void A() { B(); void B() => Console.WriteLine(1); } }", true);
+        await Rule("звичайні лапки", "\"\"\"", "Console.WriteLine(\"a\" + \"\");", false);
+        await Rule("сирий рядок", "\"\"\"", "Console.WriteLine(\"\"\"\n    a \"b\"\n    \"\"\");", true);
+        await Rule("сирий рядок зі вставками", "\"\"\"", "int x = 1; Console.WriteLine($\"\"\"\n    a {x}\n    \"\"\");", true);
+        await Check("Main стає async і заради самого await foreach", Starter.Wrap("await foreach (int x in A()) Console.WriteLine(x); async IAsyncEnumerable<int> A() { await Task.Yield(); yield return 1; }"), r => r.Status == "ok", expect: "1");
+        await Check("Main стає async і заради await using", Starter.Wrap("await using var w = new StringWriter(); w.Write(1); Console.WriteLine(w);"), r => r.Status == "ok", expect: "1");
+        await Rule("звичайний foreach", "await foreach", "foreach (int x in new[] { 1 }) Console.WriteLine(x);", false);
+        await Rule("await foreach", "await foreach", "await foreach (int x in A()) Console.WriteLine(x); async IAsyncEnumerable<int> A() { await Task.Yield(); yield return 1; }", true);
         await Rule("змінна лежить без діла", "усі свої змінні", "string a = \"а\"; Console.WriteLine(\"а\");", false);
         await Rule("усе public", "private", "Console.WriteLine(new A().x);\nclass A { public int x = 1; }", false);
         await Rule("виклик .Min(", ".Min", "Console.WriteLine(new[] { 1, 2 }.Min());", true);

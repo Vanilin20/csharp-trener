@@ -64,3 +64,28 @@ class Box : IComparable<Box>
     public Box(int kg) { Kg = kg; }
     public int CompareTo(Box other) => Kg.CompareTo(other.Kg);
 }
+
+== Equals і GetHashCode
+Об'єкти класу за замовчуванням рівні, лише коли це той самий об'єкт. Щоб порівнювати за змістом, перевизначають `Equals`. Разом із ним завжди `GetHashCode`: за цим числом `HashSet` і `Dictionary` шукають, у рівних об'єктів воно має бути однакове.
+--- code
+var a = new Book("Кобзар", 1840);
+var b = new Book("Кобзар", 1840);
+Console.WriteLine(a.Equals(b));
+Console.WriteLine(a == b);                       // == лишилось про той самий об'єкт
+Console.WriteLine(new HashSet<Book> { a, b }.Count);
+
+class Book
+{
+    readonly string title;
+    readonly int year;
+    public Book(string title, int year) { this.title = title; this.year = year; }
+
+    public override bool Equals(object other) => other is Book x && x.title == title && x.year == year;
+    public override int GetHashCode() => HashCode.Combine(title, year);
+}
+---
+У `record` усе це вже зроблено, навіть `==`. Тому для простих даних беруть `record`, а власний `Equals` пишуть, коли рівність особлива.
+--- code
+Console.WriteLine(new Pen("синя") == new Pen("синя"));
+
+record Pen(string Color);

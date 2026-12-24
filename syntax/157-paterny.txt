@@ -1,0 +1,67 @@
+== Створити
+Патерн це не команда мови, а перевірений спосіб розкласти код. Ці три відповідають на питання, як створювати об'єкти.
+Фабрика: одне місце вирішує, який клас створити. Решта коду знає лише інтерфейс.
+--- code
+IShape s = Shapes.Create("коло");
+Console.WriteLine(s.Name);
+
+interface IShape { string Name { get; } }
+class Circle : IShape { public string Name => "Кругле"; }
+class Box : IShape { public string Name => "Квадратне"; }
+
+static class Shapes
+{
+    public static IShape Create(string word) => word == "коло" ? new Circle() : new Box();
+}
+---
+Ланцюжок викликів виходить тоді, коли метод повертає `this`. Так роблять будівники.
+--- code
+Console.WriteLine(new Note().Line("молоко").Line("хліб").Text);
+
+class Note
+{
+    public string Text { get; private set; } = "";
+    public Note Line(string s) { Text += "* " + s + "\n"; return this; }
+}
+---
+Обгортка (декоратор) має той самий інтерфейс, що й річ усередині, і щось додає від себе.
+--- code
+IText t = new Loud(new Plain("няв"));
+Console.WriteLine(t.Get());
+
+interface IText { string Get(); }
+class Plain : IText { readonly string s; public Plain(string s) { this.s = s; } public string Get() => s; }
+class Loud : IText { readonly IText inner; public Loud(IText t) { inner = t; } public string Get() => inner.Get().ToUpper() + "!"; }
+
+== Поведінка
+Стратегія: частину роботи робить інший об'єкт, і його можна підмінити будь-коли.
+--- code
+var shop = new Shop { Price = new Usual() };
+Console.WriteLine(shop.Price.For(200));
+shop.Price = new Sale();
+Console.WriteLine(shop.Price.For(200));
+
+interface IPrice { int For(int sum); }
+class Usual : IPrice { public int For(int sum) => sum; }
+class Sale : IPrice { public int For(int sum) => sum / 2; }
+class Shop { public IPrice Price { get; set; } }
+---
+Ще три схожі. Спостерігач: один об'єкт тримає список інших і повідомляє їх про зміну. Команда: дія стає об'єктом, який можна зберегти, повторити чи скасувати. Стан: на ту саму подію об'єкт відповідає по-різному, а кожна поведінка живе у своєму класі.
+--- code
+var history = new Stack<ICommand>();
+var lamp = new Lamp();
+ICommand c = new Toggle(lamp);
+c.Do(); history.Push(c);
+Console.WriteLine(lamp.On);
+history.Pop().Undo();
+Console.WriteLine(lamp.On);
+
+interface ICommand { void Do(); void Undo(); }
+class Lamp { public bool On; }
+class Toggle : ICommand
+{
+    readonly Lamp lamp;
+    public Toggle(Lamp lamp) { this.lamp = lamp; }
+    public void Do() { lamp.On = !lamp.On; }
+    public void Undo() { lamp.On = !lamp.On; }
+}

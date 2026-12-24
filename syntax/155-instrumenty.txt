@@ -1,0 +1,73 @@
+== Регулярні вирази
+Регулярний вираз це шаблон тексту. Замість довгих циклів пишеш, як виглядає те, що шукаєш. Зверху файлу потрібен `using System.Text.RegularExpressions;`, а перед лапками ставлять `@`, щоб `\` лишався собою.
+Найчастіше потрібне: `\d` цифра, `\w` літера, цифра або `_`, `.` будь-який знак, `[abc]` один із цих, `+` один або більше, `*` нуль або більше, `?` може бути, а може й ні, `{2,4}` від двох до чотирьох, `^` початок, `$` кінець.
+--- code
+using System.Text.RegularExpressions;
+
+Console.WriteLine(Regex.IsMatch("AB1234", @"^[A-Z]{2}\d{4}$"));
+
+foreach (Match m in Regex.Matches("кіт, кит і кут", @"к\wт"))
+    Console.WriteLine(m.Value);
+---
+Круглі дужки це група: шматок, який потім можна дістати окремо. Група 0 це весь збіг. У заміні групу пишуть як `$1`.
+--- code
+using System.Text.RegularExpressions;
+
+Match m = Regex.Match("ширина=640", @"(\w+)=(\d+)");
+if (m.Success) Console.WriteLine(m.Groups[1].Value + " -> " + m.Groups[2].Value);
+
+Console.WriteLine(Regex.Replace("2026-12-24", @"(\d+)-(\d+)-(\d+)", "$3.$2.$1"));
+
+== Рефлексія й атрибути
+`typeof(Клас)` і `об'єкт.GetType()` дають опис класу. З нього можна дістати властивості й методи за назвою і скористатися ними, навіть не знаючи класу наперед.
+--- code
+object o = new Lamp { Color = "жовта" };
+Type t = o.GetType();
+Console.WriteLine(t.Name);
+Console.WriteLine(t.GetProperty("Color").GetValue(o));
+Console.WriteLine(t.GetMethod("Blink").Invoke(o, null));
+Console.WriteLine(t.GetMethod("Fly") == null);
+
+class Lamp
+{
+    public string Color { get; set; }
+    public string Blink() => "блим";
+}
+---
+Атрибут це клас-наслідок `Attribute`. Його чіпляють у квадратних дужках, а слово `Attribute` у назві там пропускають. Для `GetCustomAttribute<T>` потрібен `using System.Reflection;`.
+--- code
+using System.Reflection;
+
+var a = typeof(Door).GetCustomAttribute<AuthorAttribute>();
+Console.WriteLine(a.Name);
+
+[Author("Ада")]
+class Door { }
+
+class AuthorAttribute : Attribute
+{
+    public string Name { get; }
+    public AuthorAttribute(string name) { Name = name; }
+}
+
+== Юніт-тести
+Тест має три кроки: підготувати дані, зробити одну дію, порівняти з тим, що мало вийти. Очікуване число рахують самі, а не беруть із програми, яку перевіряють.
+--- code
+// підготувати
+var wallet = new Wallet(50);
+// зробити
+bool ok = wallet.Pay(70);
+// порівняти
+Check("не можна платити більше, ніж є", !ok);
+Check("гроші лишились", wallet.Money == 50);
+
+void Check(string name, bool passed) => Console.WriteLine((passed ? "добре: " : "ПОГАНО: ") + name);
+
+class Wallet
+{
+    public int Money { get; private set; }
+    public Wallet(int money) { Money = money; }
+    public bool Pay(int sum) { if (sum > Money) return false; Money -= sum; return true; }
+}
+---
+Що перевіряти: звичайний випадок, межу й число поруч із нею, порожнє, `null`, від'ємне. У справжніх проєктах для цього є готові бібліотеки, найвідоміша `xUnit`: метод із наліпкою `[Fact]` і порівняння `Assert.Equal(5, sum)`. Сам підхід такий самий.

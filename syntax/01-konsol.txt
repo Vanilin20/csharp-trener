@@ -78,3 +78,11 @@ Console.WriteLine(x.ToString("F2"));
 Console.WriteLine($"{x:F1} і {m:D2}");
 Console.WriteLine(Math.Abs(-5));
 Console.WriteLine(Math.Min(4, 9));
+---
+`double` швидкий, але зберігає дроби приблизно. Для грошей беруть `decimal`: він точний. Числа для нього пишуть із літерою `m`.
+--- code
+Console.WriteLine(0.1 + 0.2 == 0.3);
+Console.WriteLine(0.1m + 0.2m == 0.3m);
+decimal price = 19.99m;
+Console.WriteLine($"{price * 3:F2}");
+Console.WriteLine(Math.Floor(7.89m));

@@ -508,6 +508,221 @@ static class Flight
 --- tests
 Console.WriteLine(await Flight.FlyAsync(0, CancellationToken.None));
 
+== await foreach
+
+### await-khvyli | Waves on the Horizon
+need: await foreach, yield
+Вороги приходять хвилями, і між ними треба чекати. Метод, що чекає і віддає значення по одному, повертає `IAsyncEnumerable<T>`, а читають його через `await foreach`.
+Напиши `async IAsyncEnumerable<int> Waves(int count)`: перед кожною хвилею він чекає 10 мілісекунд, а тоді віддає кількість ворогів у ній. У першій хвилі 2 вороги, у кожній наступній удвічі більше.
+Зчитай кількість хвиль. Виведи кожну хвилю й скільки ворогів прийшло загалом.
+--- in
+3
+--- out
+Хвиля: 2
+Хвиля: 4
+Хвиля: 8
+Разом: 14
+--- hint
+await foreach (int enemies in Waves(count)) { вивести, додати до суми }
+
+async IAsyncEnumerable<int> Waves(int count)
+{
+    for (...)
+    {
+        await Task.Delay(10);
+        yield return ...;
+    }
+}
+--- sol
+int count = int.Parse(Console.ReadLine());
+int total = 0;
+await foreach (int enemies in Waves(count))
+{
+    Console.WriteLine($"Хвиля: {enemies}");
+    total += enemies;
+}
+Console.WriteLine($"Разом: {total}");
+
+async IAsyncEnumerable<int> Waves(int count)
+{
+    int enemies = 2;
+    for (int i = 0; i < count; i++)
+    {
+        await Task.Delay(10);
+        yield return enemies;
+        enemies *= 2;
+    }
+}
+--- tests
+0
+===
+1
+===
+6
+
+### await-skryni | Enough Gold
+need: await foreach, yield
+Скриня відкривається не миттєво. Герой відкриває їх по черзі й зупиняється, щойно набере потрібне: решту скринь не чіпає.
+Напиши `async IAsyncEnumerable<int> Open(int[] chests)`. Для кожної скрині він виводить `Відкриваю скриню 1`, чекає 10 мілісекунд і віддає золото.
+Перший рядок це потрібна сума, другий це золото у скринях. Виведи, скільки набрав герой. Якщо після `break` методу більше нічого не просять, він і не працює далі.
+--- in
+10
+4 7 100
+--- out
+Відкриваю скриню 1
+Відкриваю скриню 2
+Золота: 11
+--- hint
+await foreach (int gold in Open(chests))
+{
+    додати; якщо вистачає, break
+}
+
+async IAsyncEnumerable<int> Open(int[] chests)
+{
+    for (кожна скриня) { вивести; await Task.Delay(10); yield return ...; }
+}
+--- sol
+int goal = int.Parse(Console.ReadLine());
+int[] chests = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+int sum = 0;
+await foreach (int gold in Open(chests))
+{
+    sum += gold;
+    if (sum >= goal) break;
+}
+Console.WriteLine($"Золота: {sum}");
+
+async IAsyncEnumerable<int> Open(int[] chests)
+{
+    for (int i = 0; i < chests.Length; i++)
+    {
+        Console.WriteLine($"Відкриваю скриню {i + 1}");
+        await Task.Delay(10);
+        yield return chests[i];
+    }
+}
+--- tests
+4
+4 7 100
+===
+50
+1 2 3
+--- wrong
+- if (sum >= goal) break;
++ if (sum > goal) break;
+
+== lock
+
+### lock-rakhunok | Shared Score
+need: lock
+Кілька задач одночасно додають очки. `score += n` це насправді три дії: прочитати, додати, записати. Якщо двоє прочитають одне й те саме число, одне додавання загубиться.
+Напиши клас `Score` з методом `Add(int n)` і властивістю `Total`. Зміна й читання мають стояти всередині `lock`: у кімнату з цим замком заходять лише по одному.
+--- main
+var s = new Score();
+var players = Enumerable.Range(1, 4).Select(p => Task.Run(() => { for (int i = 0; i < 1000; i++) s.Add(p); }));
+await Task.WhenAll(players);
+Console.WriteLine(s.Total);
+--- out
+10000
+--- start
+class Score
+{
+
+}
+--- hint
+class Score
+{
+    readonly object gate = new object();
+    int total;
+
+    public void Add(int n)
+    {
+        lock (gate) { ... }
+    }
+    public int Total { get { lock (gate) ... } }
+}
+--- sol
+class Score
+{
+    readonly object gate = new object();
+    int total;
+
+    public void Add(int n)
+    {
+        lock (gate) { total += n; }
+    }
+    public int Total { get { lock (gate) return total; } }
+}
+--- tests
+var s = new Score(); Console.WriteLine(s.Total); s.Add(5); s.Add(-2); Console.WriteLine(s.Total);
+===
+Score a = new(), b = new(); await Task.WhenAll(Task.Run(() => a.Add(1)), Task.Run(() => b.Add(2))); Console.WriteLine(a.Total + " " + b.Total);
+
+### lock-kvytky | Last Tickets
+need: lock
+Квитків 5, а охочих 20, і всі тиснуть кнопку разом. Якщо перевірку «чи ще є» і продаж зробити окремо, двоє побачать останній квиток і обидва його куплять.
+Напиши клас `Booth` з конструктором `Booth(int tickets)`:
+- `bool Buy(string name)`: якщо квиток є, забирає його, запам'ятовує покупця й повертає `true`, інакше `false`. Один покупець може взяти лише один квиток.
+- `int Left`: скільки лишилось.
+Перевірка й продаж мають бути в одному `lock`.
+--- main
+var booth = new Booth(5);
+var lucky = await Task.WhenAll(Enumerable.Range(1, 20).Select(i => Task.Run(() => booth.Buy("глядач" + i))));
+Console.WriteLine($"купили {lucky.Count(x => x)}, лишилось {booth.Left}");
+--- out
+купили 5, лишилось 0
+--- start
+class Booth
+{
+
+}
+--- hint
+class Booth
+{
+    замок, лічильник, HashSet<string> з покупцями
+
+    public bool Buy(string name)
+    {
+        lock (замок)
+        {
+            немає квитків або такий уже був: return false
+            забрати квиток, запам'ятати
+            return true;
+        }
+    }
+}
+--- sol
+class Booth
+{
+    readonly object gate = new object();
+    readonly HashSet<string> buyers = new HashSet<string>();
+    int left;
+
+    public Booth(int tickets) { left = tickets; }
+    public int Left { get { lock (gate) return left; } }
+
+    public bool Buy(string name)
+    {
+        lock (gate)
+        {
+            if (left == 0 || buyers.Contains(name)) return false;
+            left--;
+            buyers.Add(name);
+            return true;
+        }
+    }
+}
+--- tests
+var b = new Booth(3); Console.WriteLine(b.Buy("Кит")); Console.WriteLine(b.Buy("Кит")); Console.WriteLine(b.Left);
+===
+var b = new Booth(0); Console.WriteLine(b.Buy("Кит") + " " + b.Left);
+===
+var b = new Booth(1); Console.WriteLine(b.Buy("А")); Console.WriteLine(b.Buy("Б")); Console.WriteLine(b.Buy("А")); Console.WriteLine(b.Left);
+--- wrong
+- if (left == 0 || buyers.Contains(name)) return false;
++ if (left == 0) return false;
+
 == Подумати
 
 ### retry | Stubborn Download

@@ -71,3 +71,22 @@ string Say(object o) => o switch
     _ => "не пес",
 };
 record Dog(int Kg);
+
+== Дата й час
+`DateTime` це мить: дата й час. `TimeSpan` це тривалість. Різниця двох дат дає тривалість, а дата плюс тривалість дає іншу дату.
+--- code
+var birthday = new DateTime(2026, 3, 8);
+DateTime exam = DateTime.Parse("2026-06-01");
+TimeSpan wait = exam - birthday;
+Console.WriteLine(wait.Days);
+Console.WriteLine(birthday.AddDays(30).ToString("dd.MM.yyyy"));
+Console.WriteLine(birthday.DayOfWeek);
+Console.WriteLine(birthday < exam);
+---
+Дату не можна змінити: `AddDays`, `AddMonths`, `AddHours` повертають нову. Поточний час дає `DateTime.Now`.
+У тривалості є дві пари назв: `Minutes` це хвилини понад повні години, `TotalMinutes` це вся тривалість у хвилинах.
+--- code
+var film = new TimeSpan(2, 5, 0);          // години, хвилини, секунди
+Console.WriteLine(film.Minutes);
+Console.WriteLine(film.TotalMinutes);
+Console.WriteLine(film + TimeSpan.FromMinutes(10));

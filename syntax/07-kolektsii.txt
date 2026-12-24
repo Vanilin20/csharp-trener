@@ -66,3 +66,44 @@ Console.WriteLine(st.Pop());
 Console.WriteLine(st.Count);         // перед Pop перевіряй, чи не 0
 ---
 Якщо в чергу треба класти одразу два числа, їх беруть у дужки: `new Queue<(int x, int y)>()`, а дістають так: `var (x, y) = q.Dequeue();`.
+
+== PriorityQueue
+Черга, у якій першим виходить не той, хто прийшов раніше, а той, у кого найменший пріоритет. Кладуть двоє значень: сам елемент і його пріоритет.
+--- code
+var q = new PriorityQueue<string, int>();
+q.Enqueue("помити посуд", 5);
+q.Enqueue("загасити пожежу", 1);
+q.Enqueue("нагодувати кота", 2);
+
+Console.WriteLine(q.Peek());         // подивитися, не забираючи
+while (q.TryDequeue(out string job, out int p)) Console.WriteLine($"{p}: {job}");
+---
+Щоб першим виходив найбільший, пріоритет пишуть з мінусом. Серед однакових порядок не гарантований, тому пріоритетом роблять пару: вона порівнюється спершу за першим числом, потім за другим.
+--- code
+var q = new PriorityQueue<string, (int, int)>();
+q.Enqueue("друга", (1, 2));
+q.Enqueue("перша", (1, 1));
+Console.WriteLine(q.Dequeue());
+
+== SortedDictionary і LinkedList
+`SortedDictionary` і `SortedSet` вміють те саме, що `Dictionary` і `HashSet`, але завжди тримають усе за порядком. За це платять швидкістю, тому їх беруть, коли порядок справді потрібен.
+--- code
+var ages = new SortedDictionary<string, int> { ["Яна"] = 9, ["Ада"] = 7 };
+foreach (var a in ages) Console.WriteLine($"{a.Key} {a.Value}");
+
+var set = new SortedSet<int> { 8, 3, 5 };
+Console.WriteLine($"{set.Min} {set.Max}");
+set.Remove(set.Min);
+Console.WriteLine(string.Join(" ", set));
+---
+`LinkedList` це ланцюжок вузлів. Вставити чи прибрати посередині швидко, а от узяти елемент за номером не можна: треба йти від вузла до вузла.
+--- code
+var line = new LinkedList<string>();
+line.AddLast("Б");
+line.AddLast("Г");
+var node = line.Find("Г");
+line.AddBefore(node, "В");
+line.AddFirst("А");
+for (var x = line.First; x != null; x = x.Next) Console.Write(x.Value + " ");
+Console.WriteLine();
+Console.WriteLine(node.Previous.Value);

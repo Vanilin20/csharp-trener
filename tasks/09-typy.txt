@@ -380,6 +380,180 @@ static class Log
 --- tests
 Console.WriteLine(Log.Line(new Hit(50)) + " " + Log.Line(new Hit(49)) + " " + Log.Line(null) + " " + Log.Line("текст"));
 
+== Дата й час
+
+### data-dni | Days to Release
+need: DateTime
+Зчитай сьогоднішню дату й дату виходу гри. Виведи, скільки днів лишилось. Якщо гра виходить сьогодні, виведи `Сьогодні!`, а якщо дата вже минула, `Вже вийшла`.
+Дати записані як `рік-місяць-день`. Високосні роки рахувати не треба: різниця двох `DateTime` сама про них знає.
+--- in
+2026-12-24
+2027-01-01
+--- out
+Лишилось днів: 8
+--- hint
+DateTime now = DateTime.Parse(...);
+DateTime release = ...
+int days = (release - now).Days;
+три випадки: нуль, менше нуля, решта
+--- sol
+DateTime now = DateTime.Parse(Console.ReadLine());
+DateTime release = DateTime.Parse(Console.ReadLine());
+int days = (release - now).Days;
+if (days == 0) Console.WriteLine("Сьогодні!");
+else if (days < 0) Console.WriteLine("Вже вийшла");
+else Console.WriteLine($"Лишилось днів: {days}");
+--- tests
+2028-02-28
+2028-03-01
+===
+2026-05-05
+2026-05-05
+===
+2027-01-01
+2026-12-31
+===
+2000-01-01
+2026-12-24
+
+### chas-hry | Total Playtime
+need: TimeSpan
+Зчитай, скільки тривала кожна гра, у вигляді `години:хвилини:секунди`. Останній рядок `кінець`. Виведи загальний час.
+Обережно: `Hours` показує години без повних діб, тобто для 26 годин це 2. Усі години разом дає `TotalHours`.
+--- in
+01:30:00
+00:45:30
+кінець
+--- out
+2 год 15 хв 30 с
+--- hint
+TimeSpan total = TimeSpan.Zero;
+while (рядок не "кінець") total += TimeSpan.Parse(рядок);
+int hours = (int)total.TotalHours;
+хвилини й секунди: total.Minutes, total.Seconds
+--- sol
+TimeSpan total = TimeSpan.Zero;
+string line;
+while ((line = Console.ReadLine()) != "кінець") total += TimeSpan.Parse(line);
+Console.WriteLine($"{(int)total.TotalHours} год {total.Minutes} хв {total.Seconds} с");
+--- tests
+20:00:00
+05:59:59
+00:00:01
+кінець
+===
+кінець
+===
+23:59:59
+23:59:59
+23:59:59
+кінець
+--- wrong
+- (int)total.TotalHours
++ total.Hours
+
+### data-robochi | Working Days
+need: DateTime
+Завдання займе кілька робочих днів. У суботу й неділю ніхто не працює.
+Зчитай день початку й кількість робочих днів. День початку теж рахується, якщо він робочий. Виведи дату останнього дня роботи у вигляді `день.місяць.рік`.
+--- in
+2026-12-24
+3
+--- out
+28.12.2026
+--- hint
+DateTime day = ...; int left = ...;
+while (true)
+{
+    if (day.DayOfWeek не DayOfWeek.Saturday і не Sunday) left--;
+    if (left == 0) вийти
+    day = day.AddDays(1);        // сам day не міняється, метод повертає нову дату
+}
+вивести через day.ToString("dd.MM.yyyy")
+--- sol
+DateTime day = DateTime.Parse(Console.ReadLine());
+int left = int.Parse(Console.ReadLine());
+while (true)
+{
+    if (day.DayOfWeek != DayOfWeek.Saturday && day.DayOfWeek != DayOfWeek.Sunday) left--;
+    if (left == 0) break;
+    day = day.AddDays(1);
+}
+Console.WriteLine(day.ToString("dd.MM.yyyy"));
+--- tests
+2026-12-25
+1
+===
+2026-12-26
+1
+===
+2028-02-28
+3
+===
+2026-01-01
+260
+
+### data-seriia | Longest Streak
+need: DateTime
+Гравець заходив у гру в різні дні. Знайди найдовшу серію: скільки днів поспіль він не пропускав.
+Перше число це кількість записів, далі дати, по одній у рядку, вже за порядком. За один день може бути кілька записів, серію вони не довшають і не рвуть.
+--- in
+5
+2026-02-27
+2026-02-28
+2026-02-28
+2026-03-01
+2026-03-05
+--- out
+3
+--- hint
+запам'ятати попередню дату, поточну серію й найдовшу
+for (кожна наступна дата)
+{
+    int gap = (day - prev).Days;
+    gap 1: серія росте; gap 0: нічого; інакше: серія знову 1
+    оновити найдовшу
+}
+--- sol
+int n = int.Parse(Console.ReadLine());
+DateTime prev = DateTime.Parse(Console.ReadLine());
+int run = 1, best = 1;
+for (int i = 1; i < n; i++)
+{
+    DateTime day = DateTime.Parse(Console.ReadLine());
+    int gap = (day - prev).Days;
+    if (gap == 1) run++;
+    else if (gap > 1) run = 1;
+    if (run > best) best = run;
+    prev = day;
+}
+Console.WriteLine(best);
+--- tests
+1
+2026-01-01
+===
+6
+2027-12-30
+2027-12-31
+2028-01-01
+2028-01-02
+2028-01-04
+2028-01-05
+===
+4
+2028-02-28
+2028-02-29
+2028-03-01
+2028-03-02
+===
+3
+2026-01-31
+2026-02-28
+2026-03-31
+--- wrong
+- else if (gap > 1) run = 1;
++ else run = 1;
+
 == Подумати
 
 ### zhyttia | Game of Life

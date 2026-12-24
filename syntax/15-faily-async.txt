@@ -76,3 +76,38 @@ var source = new CancellationTokenSource();
 source.Cancel();
 try { await Task.Delay(1000, source.Token); }
 catch (OperationCanceledException) { Console.WriteLine("скасовано"); }
+
+== await foreach
+Метод з `async`, `await` і `yield return` разом повертає `IAsyncEnumerable<T>`: значення приходять по одному, і на кожне можна чекати. Читають його через `await foreach`.
+--- code
+await foreach (string letter in Mail())
+    Console.WriteLine("Лист: " + letter);
+
+async IAsyncEnumerable<string> Mail()
+{
+    foreach (string from in new[] { "бабуся", "банк" })
+    {
+        await Task.Delay(20);        // поки чекаємо, програма вільна
+        yield return from;
+    }
+}
+
+== lock
+Коли кілька задач міняють одне й те саме, вони можуть перебити одна одну. `lock` пускає всередину лише по одному: решта чекає під дверима. Замком роблять окремий об'єкт, якого ніхто інший не бачить.
+--- code
+var door = new Counter();
+await Task.WhenAll(Enumerable.Range(0, 50).Select(_ => Task.Run(door.Enter)));
+Console.WriteLine(door.People);
+
+class Counter
+{
+    readonly object gate = new object();
+    public int People { get; private set; }
+
+    public void Enter()
+    {
+        lock (gate) { People++; }
+    }
+}
+---
+Перевірка й дія мають бути в одному `lock`, інакше між ними встигне влізти хтось інший. Усередині `lock` не можна писати `await`.

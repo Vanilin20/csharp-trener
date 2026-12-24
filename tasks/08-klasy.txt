@@ -467,6 +467,92 @@ var h = new Hero(); h.AddXp(100); Console.WriteLine($"{h.Level} {h.Xp}"); h.AddX
 ===
 var h = new Hero(); h.AddXp(4500); Console.WriteLine($"{h.Level} {h.Xp}");
 
+== init і required
+
+### init-heroi | Born Once
+need: init, required
+Напиши клас `Hero` з трьома властивостями:
+- `Name`: без нього героя не створити зовсім (`required`), і потім ім'я не змінити.
+- `Level`: задається лише під час створення (`init`). Якщо не вказали, то 1.
+- `Hp`: міняється коли завгодно, на початку 100.
+--- main
+var h = new Hero { Name = "Мурко", Level = 3 };
+h.Hp -= 40;
+Console.WriteLine($"{h.Name}, рівень {h.Level}, {h.Hp} hp");
+--- out
+Мурко, рівень 3, 60 hp
+--- start
+class Hero
+{
+
+}
+--- hint
+class Hero
+{
+    public required string Name { get; ... }
+    public int Level { get; ... } = початкове значення;
+    public int Hp { ... } = ...;
+}
+--- sol
+class Hero
+{
+    public required string Name { get; init; }
+    public int Level { get; init; } = 1;
+    public int Hp { get; set; } = 100;
+}
+--- tests
+var h = new Hero { Name = "Кит" }; Console.WriteLine($"{h.Name} {h.Level} {h.Hp}");
+===
+foreach (string p in new[] { "Name", "Level", "Hp" }) Console.WriteLine(p + ": " + (typeof(Hero).GetProperty(p).SetMethod.ReturnParameter.GetRequiredCustomModifiers().Length > 0 ? "лише під час створення" : "коли завгодно"));
+===
+Console.WriteLine(Attribute.IsDefined(typeof(Hero).GetProperty("Name"), typeof(System.Runtime.CompilerServices.RequiredMemberAttribute)) ? "ім'я обов'язкове" : "ім'я можна забути");
+--- wrong
+- public int Level { get; init; } = 1;
++ public int Level { get; set; } = 1;
+
+### init-nalashtuvannia | Louder, Please
+need: init
+Налаштування гри після створення не міняються. Щоб зробити гучніше, створюють нові, а старі лишаються як були.
+Напиши клас `Settings` із властивостями `Volume` (типово 50) і `Fps` (типово 60), обидві лише з `init`. Метод `Louder()` повертає нові налаштування: гучність більша на 10, але не понад 100, решта така сама.
+--- main
+var a = new Settings { Volume = 95, Fps = 120 };
+var b = a.Louder();
+Console.WriteLine($"було {a.Volume}, стало {b.Volume}, fps {b.Fps}");
+--- out
+було 95, стало 100, fps 120
+--- start
+class Settings
+{
+
+}
+--- hint
+class Settings
+{
+    дві властивості з { get; init; }
+
+    public Settings Louder()
+    {
+        return new Settings { Volume = ..., Fps = ... };     // Math.Min
+    }
+}
+--- sol
+class Settings
+{
+    public int Volume { get; init; } = 50;
+    public int Fps { get; init; } = 60;
+
+    public Settings Louder()
+    {
+        return new Settings { Volume = Math.Min(100, Volume + 10), Fps = Fps };
+    }
+}
+--- tests
+var s = new Settings(); Console.WriteLine(s.Volume + " " + s.Fps); Console.WriteLine(s.Louder().Louder().Volume); Console.WriteLine(s.Volume);
+===
+var s = new Settings { Volume = 100, Fps = 30 }; Console.WriteLine(s.Louder().Volume + " " + s.Louder().Fps); Console.WriteLine(ReferenceEquals(s, s.Louder()));
+--- wrong
+- , Fps = Fps
+
 == static
 
 ### lichba-obiektiv | Count Instances
@@ -545,6 +631,106 @@ class Bank
 }
 --- tests
 Console.WriteLine(typeof(Bank).GetConstructors().Length == 0 ? "new Bank() закрито" : "Bank можна створити ззовні"); Bank.Instance.Add(-5); Console.WriteLine(Bank.Instance.Gold);
+
+== partial і namespace
+
+### partial-robot | Class in Two Parts
+need: partial
+Великий клас можна розрізати на частини, навіть у різних файлах. Перед кожною пишуть `partial`, а компілятор складає їх докупи. Так часто буває, коли половину класу пише сама програма, а половину ти.
+Напиши клас `Robot` двома частинами. У першій заряд: поле `energy`, на початку 10, і властивість `Energy`, яку ззовні можна лише читати. У другій методи:
+- `Work()` забирає 3 одиниці заряду й повертає `true`. Якщо заряду менше 3, нічого не забирає й повертає `false`.
+- `Charge(int n)` додає `n`.
+--- main
+var r = new Robot();
+while (r.Work()) Console.WriteLine($"працюю, лишилось {r.Energy}");
+r.Charge(5);
+Console.WriteLine($"після зарядки {r.Energy}");
+--- out
+працюю, лишилось 7
+працюю, лишилось 4
+працюю, лишилось 1
+після зарядки 6
+--- start
+partial class Robot
+{
+
+}
+
+partial class Robot
+{
+
+}
+--- hint
+partial class Robot
+{
+    int energy = 10;
+    властивість Energy
+}
+
+partial class Robot
+{
+    public bool Work() { if (мало) ...; забрати; ... }
+    public void Charge(int n) { ... }
+}
+--- sol
+partial class Robot
+{
+    int energy = 10;
+    public int Energy => energy;
+}
+
+partial class Robot
+{
+    public bool Work()
+    {
+        if (energy < 3) return false;
+        energy -= 3;
+        return true;
+    }
+    public void Charge(int n) { energy += n; }
+}
+--- tests
+var r = new Robot(); r.Charge(-8); Console.WriteLine(r.Work()); Console.WriteLine(r.Energy); r.Charge(1); Console.WriteLine(r.Work()); Console.WriteLine(r.Energy);
+===
+Robot a = new(), b = new(); a.Work(); Console.WriteLine($"{a.Energy} {b.Energy}");
+--- wrong
+- if (energy < 3) return false;
++ if (energy <= 3) return false;
+
+### namespace-mechi | Two Swords
+need: namespace
+У грі два різні класи з однією назвою `Sword`. Щоб вони не билися між собою, кожен живе у своєму просторі імен: `Forge` і `Toys`.
+Кожен клас має властивість `Info`. У `Forge.Sword` це `сталевий меч`, у `Toys.Sword` це `дерев'яний меч`.
+Зчитай, куди йде герой: `бій` чи `гра`. Створи потрібний меч і виведи його.
+--- in
+бій
+--- out
+Беру: сталевий меч
+--- hint
+if (бій) вивести new Forge.Sword().Info
+else ...
+
+namespace Forge
+{
+    class Sword { public string Info => "..."; }
+}
+namespace Toys { так само }
+--- sol
+string where = Console.ReadLine();
+string info = where == "бій" ? new Forge.Sword().Info : new Toys.Sword().Info;
+Console.WriteLine($"Беру: {info}");
+
+namespace Forge
+{
+    class Sword { public string Info => "сталевий меч"; }
+}
+
+namespace Toys
+{
+    class Sword { public string Info => "дерев'яний меч"; }
+}
+--- tests
+гра
 
 == Об'єкти разом
 

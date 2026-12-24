@@ -284,6 +284,109 @@ class Damage
 ===
 95
 
+== Власний delegate
+
+### delegate-shkoda | Damage Formula
+need: delegate
+`Func<int, int, int>` не каже, де тут атака, а де броня. Власний тип делегата має назву, і назви мають його параметри.
+Оголоси тип `delegate int Damage(int attack, int armor);` і три методи з таким підписом:
+- `Sword`: атака мінус броня, але не менше 1.
+- `Magic`: броню не помічає.
+- `Hammer`: половина атаки, а якщо броня більша за 10, то вся атака.
+Метод `Hit(string name, Damage formula, int attack, int armor)` виводить `Меч: 7`.
+Зчитай атаку й броню та виведи всі три удари.
+--- in
+12
+5
+--- out
+Меч: 7
+Магія: 12
+Молот: 6
+--- hint
+Hit("Меч", Sword, attack, armor);      // метод передаємо без дужок
+Hit("Магія", ...); Hit("Молот", ...);
+
+void Hit(string name, Damage formula, int attack, int armor)
+{
+    вивести name і formula(attack, armor)
+}
+int Sword(int attack, int armor) => ...
+...
+delegate int Damage(int attack, int armor);      // у самому кінці
+--- sol
+int attack = int.Parse(Console.ReadLine());
+int armor = int.Parse(Console.ReadLine());
+Hit("Меч", Sword, attack, armor);
+Hit("Магія", Magic, attack, armor);
+Hit("Молот", Hammer, attack, armor);
+
+void Hit(string name, Damage formula, int attack, int armor)
+{
+    Console.WriteLine($"{name}: {formula(attack, armor)}");
+}
+int Sword(int attack, int armor) => Math.Max(1, attack - armor);
+int Magic(int attack, int armor) => attack;
+int Hammer(int attack, int armor) => armor > 10 ? attack : attack / 2;
+
+delegate int Damage(int attack, int armor);
+--- tests
+10
+50
+===
+9
+10
+===
+9
+11
+
+### delegate-efekty | Potion Mix
+need: delegate, ref
+Є річ, якої `Action` не вміє: міняти чужу змінну через `ref`. Для цього оголоси свій тип `delegate void Effect(ref int hp);`.
+Ефекти: `отрута` забирає 10, `лікування` додає 25, `подвоєння` множить на 2, `щит` не дає здоров'ю бути меншим за 1.
+Зчитай здоров'я й назви ефектів через пробіл. Склади всі ефекти в одну змінну типу `Effect` через `+=` і виклич її один раз. Виведи здоров'я.
+--- in
+30
+отрута подвоєння
+--- out
+40
+--- hint
+Effect mix = null;
+foreach (назва)
+    mix += назва switch { "отрута" => Poison, ... };
+mix(ref hp);                  // один виклик запускає всі методи за порядком
+
+void Poison(ref int hp) { hp -= 10; }
+решта так само
+delegate void Effect(ref int hp);
+--- sol
+int hp = int.Parse(Console.ReadLine());
+Effect mix = null;
+foreach (string name in Console.ReadLine().Split(' '))
+{
+    if (name == "отрута") mix += Poison;
+    else if (name == "лікування") mix += Heal;
+    else if (name == "подвоєння") mix += Double;
+    else mix += Shield;
+}
+mix(ref hp);
+Console.WriteLine(hp);
+
+void Poison(ref int hp) { hp -= 10; }
+void Heal(ref int hp) { hp += 25; }
+void Double(ref int hp) { hp *= 2; }
+void Shield(ref int hp) { if (hp < 1) hp = 1; }
+
+delegate void Effect(ref int hp);
+--- tests
+30
+подвоєння отрута
+===
+5
+отрута отрута щит лікування
+===
+5
+щит отрута отрута
+
 == Події
 
 ### podiia-smert | Death Event

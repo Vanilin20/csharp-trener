@@ -67,6 +67,37 @@ void Split(int n, out int a, out int b)
     b = n % 10;
 }
 
+== Локальні функції
+Метод можна написати всередині іншого методу. Ззовні його не видно, зате сам він бачить параметри й змінні методу навколо і може їх міняти.
+--- code
+Shop(100);
+
+void Shop(int money)
+{
+    Buy("хліб", 30);
+    Buy("меч", 90);
+    Console.WriteLine("Лишилось " + money);
+
+    void Buy(string what, int price)
+    {
+        if (price > money) { Console.WriteLine("Не вистачає на " + what); return; }
+        money -= price;              // змінна з методу Shop
+        Console.WriteLine("Куплено " + what);
+    }
+}
+---
+Зі словом `static` локальна функція чужих змінних не бачить: усе, що їй треба, передають параметрами. Так видно, що вона нічого зайвого не зачепить.
+--- code
+Console.WriteLine(Area(3));
+
+double Area(double r)
+{
+    return Math.Round(Pi() * Square(r), 2);
+
+    static double Pi() => 3.14159;
+    static double Square(double x) => x * x;
+}
+
 == Рекурсія
 Метод викликає сам себе з меншою задачею. Першим рядком завжди стоїть зупинка: випадок, коли відповідь уже відома.
 --- code
