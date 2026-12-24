@@ -17,7 +17,7 @@ final class Scene {
     number(p, num, x + paw + gap, mid - dig / 2, dig, d.done, true);
     if (!d.say.isEmpty()) { float s = u * (wide ? .1f : .088f), room = wide ? w * .56f - u * .1f : w * .9f; s *= Math.min(1, room / p.width(d.say, s)); p.text(d.say, wide ? u * .095f : (w - p.width(d.say, s)) / 2, say, s, WHITE); }
     float top = wide ? h * .07f : d.done ? h * .37f : say + u * .02f + (h - say) * .02f, ch = h - top, cw = ch * p.ratio("cat_" + d.pic), most = w * (wide ? .47f : .94f); if (cw > most) { ch *= most / cw; cw = most; }
-    p.image("cat_" + d.pic, wide ? w - cw - u * .03f : (w - cw) / 2, h - ch, cw, ch);
+    p.image("cat_" + d.pic, d.pic.equals("door") ? w - cw : wide ? w - cw - u * .03f : (w - cw) / 2, h - ch, cw, ch); // за дверима: упритул до краю
     if (wide) { float r = u * .0675f, s = u * .068f; int now = d.today.getDayOfWeek().getValue() - 1;
       for (int i = 0; i < 7; i++) { float cx = u * .09f + r + i * (2 * r + u * .022f), cy = h * .89f - r; String c = "ПВСЧПСН".substring(i, i + 1);
         p.dot(cx, cy, r, d.week[i] ? d.done ? ORANGE : WHITE : d.done ? 0x14000000 : 0x33000000, 0); if (i == now && !d.week[i]) p.dot(cx, cy, r, WHITE, u * .008f);

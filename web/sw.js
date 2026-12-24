@@ -36,8 +36,8 @@ self.addEventListener('fetch', e => {
 // Нагадування приходить порожнім, а що показати, вирішує сам пристрій.
 self.addEventListener('push', e => e.waitUntil((async () => {
   const c = await caches.open('trener-state').catch(() => null), get = async k => { try { return await (await c.match(k)).json(); } catch { return null; } }, now = new Date();
-  const seen = await get('/seen') || {}, { title, body, pic, img, risk, done } = remind(now, await get('/state') || { last: '' }, seen);
-  await registration.showNotification(title, { body, icon: at(`im/w-${pic}-i.webp`), image: at(`im/n-${img}.webp`), badge: at('badge.png'), tag: 'daily', renotify: true, lang: 'uk', vibrate: risk ? [60, 60, 60, 60, 220] : [60, 80, 120], actions: done ? [] : [{ action: 'go', title: 'Виконати задачу' }] });
+  const seen = await get('/seen') || {}, { title, body, pic, risk, done } = remind(now, await get('/state') || { last: '' }, seen);
+  await registration.showNotification(title, { body, icon: at(`im/w-${pic}-i.webp`), image: at(`im/n-${pic}.webp`), badge: at('badge.png'), tag: 'daily', renotify: true, lang: 'uk', vibrate: risk ? [60, 60, 60, 60, 220] : [60, 80, 120], actions: done ? [] : [{ action: 'go', title: 'Виконати задачу' }] });
   const day = Math.floor((now - now.getTimezoneOffset() * 6e4) / 864e5); try { await c.put('/seen', new Response(JSON.stringify(Object.fromEntries(Object.entries({ ...seen, [title]: day }).filter(x => x[1] > day - 90))))); } catch { }
 })()));
 self.addEventListener('notificationclick', e => {

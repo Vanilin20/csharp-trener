@@ -32,14 +32,9 @@ public class Widget extends AppWidgetProvider {
 
   /** Малює Scene на Canvas телефона. */
   static final class Brush implements Scene.Pen {
-    private static final int[] D = { R.drawable.d0, R.drawable.d1, R.drawable.d2, R.drawable.d3, R.drawable.d4, R.drawable.d5, R.drawable.d6, R.drawable.d7, R.drawable.d8, R.drawable.d9 }, O = { R.drawable.o0, R.drawable.o1, R.drawable.o2, R.drawable.o3, R.drawable.o4, R.drawable.o5, R.drawable.o6, R.drawable.o7, R.drawable.o8, R.drawable.o9 };
     private final Context c; private final Canvas v; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG); private final Map<String, Bitmap> got = new HashMap<>();
     Brush(Context c, Canvas v) { this.c = c; this.v = v; p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD)); }
-    private static int id(String n) {
-      if (n.length() == 2) return (n.charAt(0) == 'd' ? D : O)[n.charAt(1) - '0'];
-      switch (n) { case "paw": return R.drawable.paw; case "paw_done": return R.drawable.paw_done; case "cat_hi": return R.drawable.cat_hi; case "cat_reach": return R.drawable.cat_reach; case "cat_panic": return R.drawable.cat_panic; case "cat_last": return R.drawable.cat_last; case "cat_done": return R.drawable.cat_done; case "cat_flop": return R.drawable.cat_flop; case "cat_away": return R.drawable.cat_away; default: return R.drawable.cat_wait; }
-    }
-    private Bitmap im(String n) { Bitmap b = got.get(n); if (b == null) got.put(n, b = BitmapFactory.decodeResource(c.getResources(), id(n))); return b; }
+    private Bitmap im(String n) { Bitmap b = got.get(n); if (b == null) got.put(n, b = BitmapFactory.decodeResource(c.getResources(), c.getResources().getIdentifier(n, "drawable", c.getPackageName()))); return b; }
     public void fill(int color) { v.drawColor(color); }
     public float ratio(String n) { return (float) im(n).getWidth() / im(n).getHeight(); }
     public void image(String n, float x, float y, float w, float h) { p.setColor(Scene.WHITE); v.drawBitmap(im(n), null, new RectF(x, y, x + w, y + h), p); }

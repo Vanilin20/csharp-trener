@@ -120,7 +120,7 @@ export function createBoard(app) {
   function note(t) { clearTimeout(hush); $('#about').textContent = t || (won ? 'Перетягни її на дошку.' : tool === 'e' ? 'Ще раз на гумку, щоб покласти.' : tool !== null ? 'Ще раз на маркер, щоб покласти.' : !now.id ? 'Усі задачі зроблено' : now.done ? 'На сьогодні готово' : (d => d[0].toUpperCase() + d.slice(1))(new Date().toLocaleDateString('uk', { weekday: 'long', day: 'numeric', month: 'long' }))); }
   function tell() { note('Спершу задача, потім наклейка.'); q.pat(); hush = setTimeout(note, 2200); }
   function serve() {
-    prize?.el.remove(); prize = null; const id = won || now.id; $('#prize').innerHTML = id ? '' : '<img src="im/w-done.webp" alt="">'; if (!id) return;
+    prize?.el.remove(); prize = null; const id = won || now.id; $('#prize').innerHTML = id ? '' : '<img src="im/w-proud.webp" alt="">'; if (!id) return;
     const s = prize = make(id); s.el.classList.add('prize'); s.el.setAttribute('aria-label', won ? 'Приклеїти наклейку' : 'Наклейка за сьогоднішню задачу'); board.append(s.el); $('#prize').innerHTML = s.el.innerHTML; seat();
     for (const i of s.el.querySelectorAll('img')) if (!i.complete) i.onload = seat;
   }

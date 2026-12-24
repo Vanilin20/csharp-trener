@@ -20,11 +20,17 @@ public class Check {
 
   public static void main(String[] x) throws Exception {
     String look = Files.readString(Path.of(x[0])); int all = 0;
-    for (String line : Files.readAllLines(Path.of(x[1]))) { String[] p = line.split("\t", -1); Days d = new Days(Arrays.asList(p[0].split(",")), LocalDate.of(2027, 1, 15).atTime(Integer.parseInt(p[1]), 0), look); String w = "приклад " + ++all;
-      eq("" + d.n, p[2], w + " серія"); eq(String.format("#%06x", d.color & 0xffffff), p[3], w + " колір"); eq(d.pic, p[4], w + " поза"); eq("" + d.done, p[5], w + " готово"); eq("" + d.risk, p[6], w + " небезпека"); eq(d.say, p[7], w + " фраза"); }
+    for (String line : Files.readAllLines(Path.of(x[1]))) { String[] p = line.split("\t", -1); Days d = new Days(Arrays.asList(p[0].split(",")), LocalDate.parse(p[1]).atTime(Integer.parseInt(p[2]), 0), look); String w = "приклад " + ++all;
+      eq("" + d.n, p[3], w + " серія"); eq(String.format("#%06x", d.color & 0xffffff), p[4], w + " колір"); eq(d.pic, p[5], w + " поза"); eq("" + d.done, p[6], w + " готово"); eq("" + d.risk, p[7], w + " небезпека"); eq(d.say, p[8], w + " фраза"); }
     if (all < 300) { bad++; System.out.println("замало прикладів: " + all); }
     eq(days(look, 12, 1, 21).aloud().startsWith("12 днів поспіль. "), true, "уголос"); Days w = days(look, 2, 1, 9); eq(w.week[0] && w.week[1] && !w.week[2], true, "тиждень від понеділка"); eq(new Days(java.util.List.of("сміття", ""), LocalDate.of(2026, 12, 23).atTime(23, 0), look).n, 0, "сміття замість днів");
     eq(Days.word(21) + Days.word(2) + Days.word(11) + Days.word(112), "деньднідніврднів".replace("вр", "в"), "відмінки");
+    if (x.length > 3) { // кожна картинка з кожною своєю фразою в найменшому, звичайному й широкому віджеті
+      Set<String> seen = new TreeSet<>(), pics = new TreeSet<>(); LocalDate from = LocalDate.of(2026, 12, 20);
+      for (int i = 0; i < 380; i++) for (int h : new int[] { 2, 7, 13, 17, 19, 22, 23 }) for (int back = 0; back < 6; back++) { LocalDate t = from.plusDays(i); java.util.List<String> l = new ArrayList<>(); if (back < 5) for (int k = 0; k < (back == 4 ? 3 : 8); k++) l.add(t.minusDays(back + k).toString());
+        Days d = new Days(l, t.atTime(h, 0), look); if (!seen.add(d.pic + "\t" + d.say)) continue; pics.add(d.pic); for (int[] z : new int[][] { { 160, 160 }, { 330, 330 }, { 700, 240 } }) draw(z[0], z[1], d, x[2]); }
+      eq(pics.size() + "", "" + look.lines().filter(q -> q.startsWith("look\t") || q.startsWith("fest\t")).map(q -> q.split("\t")[2]).distinct().count(), "усі картинки показано"); System.out.println("Картинок " + pics.size() + ", пар із фразами " + seen.size());
+    }
     if (x.length > 3) { // аркуш станів і розмірів; за край нічого не виходить
       int[][] st = { { 5, 1, 7 }, { 27, 1, 13 }, { 27, 1, 17 }, { 114, 1, 20 }, { 114, 1, 22 }, { 365, 1, 23 }, { 9, 1, 1 }, { 28, 0, 13 }, { 1000, 0, 13 }, { 28, 9, 13 }, { 0, 0, 13 }, { 30, 2, 13 } }, sz = { { 330, 330 }, { 330, 420 }, { 230, 230 }, { 750, 340 }, { 700, 240 }, { 1000, 420 } };
       BufferedImage s = new BufferedImage(12 * 180, 1330, BufferedImage.TYPE_INT_RGB); Graphics2D g = s.createGraphics(); g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC); int y = 5;

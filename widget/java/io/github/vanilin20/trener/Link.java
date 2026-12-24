@@ -21,7 +21,7 @@ public class Link extends Activity {
   private void set(String code) { new Store(this).code(code); Sync.now(this); Widget.draw(this); }
   private void show() {
     boolean on = !new Store(this).code().isEmpty(); AppWidgetManager m = getSystemService(AppWidgetManager.class); boolean pin = m.isRequestPinAppWidgetSupported();
-    ((ImageView) findViewById(R.id.cat)).setImageResource(on ? R.drawable.cat_done : R.drawable.cat_hi);
+    ((ImageView) findViewById(R.id.cat)).setImageResource(on ? R.drawable.cat_proud : R.drawable.cat_peek);
     text(R.id.title, on ? "З'єднано" : "Ще один крок");
     text(R.id.text, !on ? "Відкрий у тренажері Налаштування, знайди «Віджет на телефон» і натисни «З'єднати віджет»." : pin ? "Шарпик знає про твою серію. Лишилося поставити його на головний екран." : "Шарпик знає про твою серію. Затисни порожнє місце на головному екрані, вибери «Віджети» і знайди Шарпика.");
     Button a = text(R.id.main, on && pin ? "Поставити віджет" : on ? "Відкрити тренажер" : "Відкрити налаштування"), z = text(R.id.more, on && pin ? "Відкрити тренажер" : ""); z.setVisibility(on && pin ? Button.VISIBLE : Button.GONE);

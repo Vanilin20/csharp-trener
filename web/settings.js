@@ -33,7 +33,7 @@ export function createSettings({ store, sync, toast, sheet, home, start, pickSta
   function paintNote(i) {
     const now = new Date(), at = (h, d = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h), ago = n => shiftDay(dayOf(), -n);
     const l = [[at(12), ago(1), 12], [at(17), ago(1), 12], [at(21), ago(1), 12], [at(17), ago(2), 23, 1], [at(17), ago(4), 4], [at(12), ago(1), 29], [at(12), ago(7), 4]], [h, last, n, lives] = l[i % l.length], x = remind(h, { last, n, lives }), e = $('#note'); if (!e) return;
-    e.innerHTML = `<span class="nt"><small>Тренажер C#, ${h.getHours()}:00</small><b>${esc(x.title)}</b><span>${esc(x.body)}</span></span><img class="ni" alt="" src="im/w-${x.pic}-i.webp"><img class="nb" alt="" src="im/n-${x.img}.webp"><span class="na">Виконати задачу</span>`; e.onclick = () => paintNote(i + 1);
+    e.innerHTML = `<span class="nt"><small>Тренажер C#, ${h.getHours()}:00</small><b>${esc(x.title)}</b><span>${esc(x.body)}</span></span><img class="ni" alt="" src="im/w-${x.pic}-i.webp"><img class="nb" alt="" src="im/n-${x.pic}.webp"><span class="na">Виконати задачу</span>`; e.onclick = () => paintNote(i + 1);
   }
   async function paintPush() {
     const on = await sync.pushOn(), box = $('#push'); if (!box) return;
